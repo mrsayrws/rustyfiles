@@ -3634,6 +3634,21 @@ mod tests {
     }
 
     #[test]
+    fn arabic_language_persists_through_settings_save_and_load() {
+        let ar = crate::i18n::Lang::from_code("ar");
+        assert_eq!(ar.code(), "ar");
+        let s = super::Settings { language: ar, ..Default::default() };
+        let text = toml::to_string_pretty(&s).unwrap();
+        assert!(text.contains("language = \"ar\""), "serialized settings should record language = \"ar\": {text}");
+        let loaded = super::Settings::parse_lenient(&text).unwrap();
+        assert_eq!(loaded.language, ar);
+
+        let en = super::Settings { language: crate::i18n::Lang::En, ..Default::default() };
+        let en_text = toml::to_string_pretty(&en).unwrap();
+        assert_eq!(super::Settings::parse_lenient(&en_text).unwrap().language, crate::i18n::Lang::En);
+    }
+
+    #[test]
     fn keeping_the_decorations_off_the_dock_is_read_from_the_file_and_off_by_default() {
         // a file from before the switch: the Dock stays decorated, as it was
         let mut s = super::Settings::parse_lenient("seasonal_decor = true\nseasonal_reset_done = true\n").unwrap();

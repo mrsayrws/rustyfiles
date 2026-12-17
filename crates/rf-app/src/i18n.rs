@@ -70,11 +70,14 @@ impl Lang {
         }
     }
 
-    /// Every language offered: Turkish, English, then the locale files, by name. Right-to-left
-    /// languages are left out until GPUI lays text out right to left (they draw reversed now).
+    /// Every language offered: Turkish, English, then the locale files, by name.
+    /// Arabic (`ar`) is offered with RTL layout support; other RTL locales stay hidden until enabled.
     pub fn all() -> Vec<Lang> {
         let mut v = vec![Lang::Tr, Lang::En];
-        let mut others: Vec<Lang> = (0..LOCALES.len() as u16).map(Lang::Other).filter(|l| !l.is_rtl()).collect();
+        let mut others: Vec<Lang> = (0..LOCALES.len() as u16)
+            .map(Lang::Other)
+            .filter(|l| !RTL_HIDDEN.contains(&l.code()))
+            .collect();
         others.sort_by_key(|l| l.native_name().to_lowercase());
         v.extend(others);
         v
@@ -82,13 +85,15 @@ impl Lang {
 }
 
 impl Lang {
-    fn is_rtl(self) -> bool {
+    pub fn is_rtl(self) -> bool {
         RTL.contains(&self.code())
     }
 }
 
-/// Written right to left; translated, but not offered yet (see [`Lang::all`]).
+/// Written right to left.
 const RTL: &[&str] = &["ar", "he-IL", "fa-IR"];
+/// RTL locales not yet exposed in the picker.
+const RTL_HIDDEN: &[&str] = &["he-IL", "fa-IR"];
 
 impl Serialize for Lang {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
@@ -161,8 +166,8 @@ fn match_tag(tag: &str) -> Lang {
     match lang {
         "tr" => return Lang::Tr,
         "en" if lower != "en-gb" => return Lang::En,
-        // right to left: English until GPUI can draw it
-        "ar" | "he" | "iw" | "fa" => return Lang::En,
+        // right to left: Hebrew and Persian stay on English until enabled; Arabic resolves to "ar" below
+        "he" | "iw" | "fa" => return Lang::En,
         _ => {}
     }
     let pick = |code: &str| LOCALES.iter().position(|l| l.0.eq_ignore_ascii_case(code)).map(|i| Lang::Other(i as u16));
@@ -290,6 +295,11 @@ pub fn active() -> Lang {
 
 pub fn is_tr() -> bool {
     active() == Lang::Tr
+}
+
+/// Whether the active UI language is written right to left (e.g. Arabic).
+pub fn is_rtl() -> bool {
+    active().is_rtl()
 }
 
 static EN: LazyLock<HashMap<&'static str, &'static str>> =
@@ -497,9 +507,16 @@ mod tests {
         for l in Lang::all() {
             assert_eq!(Lang::from_code(l.code()), l);
             assert!(!l.native_name().is_empty());
-            assert!(!l.is_rtl());
+            assert!(!RTL_HIDDEN.contains(&l.code()));
         }
-        assert_eq!(match_tag("ar-SA"), Lang::En);
+        let ar = Lang::from_code("ar");
+        assert!(Lang::all().contains(&ar), "Arabic must be offered in the language selector");
+        assert_eq!(ar.code(), "ar");
+        assert_eq!(ar.native_name(), "العربية");
+        assert!(ar.is_rtl());
+        assert_eq!(match_tag("ar-SA"), ar);
+        assert_eq!(match_tag("ar-EG"), ar);
+        assert_eq!(match_tag("he-IL"), Lang::En);
         if let Some(i) = LOCALES.iter().position(|l| l.0 == "de-DE") {
             assert_eq!(match_tag("de-AT"), Lang::Other(i as u16));
         }
@@ -593,5 +610,48 @@ mod tests {
             relative_words(rf_core::format::Relative::Minute),
             "{n} dakika önce"
         );
+    }
+
+    #[test]
+    fn arabic_locale_loads_all_keys_and_toggles_rtl() {
+        let ar = Lang::from_code("ar");
+        let Lang::Other(ar_ix) = ar else {
+            panic!("ar locale must exist in LOCALES");
+        };
+        let ar_table = table(ar_ix).expect("ar table must load");
+        let mut missing = Vec::new();
+        for &(tr, en) in crate::i18n_en::EN {
+            match ar_table.get(&key_id(tr)) {
+                Some(v) if !v.trim().is_empty() => {}
+                _ => missing.push((tr, en)),
+            }
+        }
+        assert!(missing.is_empty(), "Arabic locale is missing {} keys, e.g. {:?}", missing.len(), &missing[..missing.len().min(5)]);
+
+        // Switching between English and Arabic toggles is_rtl() and translates strings cleanly.
+        set(Lang::En);
+        assert!(!is_rtl());
+        assert_eq!(t("Yeni klasör"), "New folder");
+
+        set(ar);
+        assert!(is_rtl());
+        assert_eq!(t("Yeni klasör"), "مجلد جديد");
+        assert_eq!(t("Ayarlar"), "إعدادات");
+        assert_eq!(t("Dil"), "اللغة");
+        assert_eq!(items(1), "1 عنصر");
+        assert_eq!(items(5), "5 عناصر");
+        assert_eq!(items_selected(2), "تم تحديد 2 عناصر");
+        assert_eq!(pct(53.), "53%");
+        assert_eq!(relative_words(rf_core::format::Relative::Minute), "منذ {n} دقيقة");
+        assert_eq!(td("Klasör bulunamadı: C:/x"), format!("{}: C:/x", t("Klasör bulunamadı")));
+        assert_eq!(english_of("مجلد جديد"), Some("New folder"));
+
+        // Serde persistence round-trip for config saving.
+        let json = serde_json::to_string(&ar).unwrap();
+        assert_eq!(json, "\"ar\"");
+        assert_eq!(serde_json::from_str::<Lang>(&json).unwrap(), ar);
+
+        set(Lang::En);
+        assert!(!is_rtl());
     }
 }

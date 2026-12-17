@@ -6995,8 +6995,10 @@ impl Workspace {
                 }
             }));
 
+        let rtl = crate::i18n::is_rtl();
         let nav_px = chrome.nav_button_px;
         h_flex()
+            .when(rtl, |d| d.flex_row_reverse())
             .w_full()
             .min_w_0()
             .h(px(theme::address_row_h(explorer_look)))
@@ -7008,13 +7010,13 @@ impl Workspace {
                 div()
                     .flex_shrink_0()
                     .on_mouse_down(MouseButton::Right, cx.listener(|this, _, window, cx| this.show_history_menu(true, window, cx)))
-                    .child(self.nav_button("back", L::ArrowLeft, nav_px, can_back, p, cx, |this, window, cx| this.nav_history(window, cx, |v, cx| v.back(cx)))),
+                    .child(self.nav_button("back", if rtl { L::ArrowRight } else { L::ArrowLeft }, nav_px, can_back, p, cx, |this, window, cx| this.nav_history(window, cx, |v, cx| v.back(cx)))),
             )
             .child(
                 div()
                     .flex_shrink_0()
                     .on_mouse_down(MouseButton::Right, cx.listener(|this, _, window, cx| this.show_history_menu(false, window, cx)))
-                    .child(self.nav_button("fwd", L::ArrowRight, nav_px, can_fwd, p, cx, |this, window, cx| this.nav_history(window, cx, |v, cx| v.forward(cx)))),
+                    .child(self.nav_button("fwd", if rtl { L::ArrowLeft } else { L::ArrowRight }, nav_px, can_fwd, p, cx, |this, window, cx| this.nav_history(window, cx, |v, cx| v.forward(cx)))),
             )
             .child(self.nav_button("up", L::ArrowUp, nav_px, can_up, p, cx, |this, window, cx| this.nav_history(window, cx, |v, cx| v.up(cx))))
             .child(self.nav_button("refresh", L::RotateCw, nav_px, true, p, cx, |this, _, cx| this.with_tab(cx, |v, cx| v.refresh(cx))))
@@ -7136,6 +7138,7 @@ impl Workspace {
         // only while the folder is shown in groups (issue 181)
         let (has_groups, all_folded) = (tab.has_groups(), tab.all_groups_folded());
 
+        let rtl = crate::i18n::is_rtl();
         let cmd = |id: &'static str, icon: L, tip: &'static str, enabled: bool, look: crate::toolbar_layout::Look, cx: &mut Context<Self>, run: fn(&mut Self, &mut Window, &mut Context<Self>)| {
             // (the word is the tooltip's, without its key: "Kes  (Ctrl+X)" is "Kes")
             let word = look.word_shown(false).then(|| crate::i18n::t_tip(tip).split("  ").next().unwrap_or_default().to_string());
@@ -7148,6 +7151,7 @@ impl Workspace {
                 .when(word.is_some(), |d| d.px_2().gap_1p5().text_sm())
                 .flex_shrink_0()
                 .flex()
+                .when(rtl && word.is_some(), |d| d.flex_row_reverse())
                 .items_center()
                 .rounded(theme::RADIUS_SM)
                 .text_color(if enabled { p.text } else { p.text_tertiary })
@@ -7175,6 +7179,7 @@ impl Workspace {
             let reported = spot.clone();
             h_flex()
                 .id(id)
+                .when(rtl, |d| d.flex_row_reverse())
                 .relative()
                 .role(Role::Button)
                 .aria_label(accessible_name(crate::i18n::t(tip)))
@@ -7383,6 +7388,7 @@ impl Workspace {
 
         let accent_bar = cx.global::<crate::settings::Settings>().accent_commandbar;
         h_flex()
+            .when(rtl, |d| d.flex_row_reverse())
             .h(px(theme::command_bar_h(windows_theme)))
             .when(windows_theme, |d| d.bg(p.toolbar_bg))
             // the accent wash (Settings › Appearance › Theme), over the Explorer look's bar colour or over nothing
@@ -7605,8 +7611,10 @@ impl Workspace {
         // under the bookmarks bar its line is the bar's top edge (two lines made the top a pixel thicker)
         let bookmarks_above = self.picker.is_none() && cx.global::<crate::settings::Settings>().bookmarks_bar;
 
+        let rtl = crate::i18n::is_rtl();
         let accent_bar = cx.global::<crate::settings::Settings>().accent_commandbar;
         h_flex()
+            .when(rtl, |d| d.flex_row_reverse())
             .h(px(theme::command_bar_h(windows_theme)))
             .when(windows_theme, |d| d.bg(p.toolbar_bg))
             // the accent wash (Settings › Appearance › Theme), over the Explorer look's bar colour or over nothing
@@ -8150,6 +8158,7 @@ impl Workspace {
         } else {
             None
         };
+        let rtl = crate::i18n::is_rtl();
         let tag_dot = target3.path().filter(|p| p.parent().is_some()).and_then(|p| crate::tags::first_color(p, cx));
         // the row's place among the places for the keyboard (Settings → "tab_focus_cycle"), and its ring when the keyboard is on it
         let kb_ix = {
@@ -8160,6 +8169,7 @@ impl Workspace {
         let kb_ringed = self.sidebar_kb_ring == Some(kb_ix);
         h_flex()
             .id(id)
+            .when(rtl && !rail, |d| d.flex_row_reverse())
             // (a place the screen reader reads by its name, the open one selected)
             .role(Role::ListItem)
             .aria_label(label.clone())
@@ -8167,7 +8177,8 @@ impl Workspace {
             // A row of the scrolling sidebar never shrinks: squeezed to its least height, a drive's second line ran into the next row.
             .flex_shrink_0()
             .min_h(px(row_h))
-            .when(windows_theme, |d| d.pl(if rail { px(8.) } else { px(24.) }).pr(if pin_at_edge { px(pin_gap) } else { px(8.) }))
+            .when(windows_theme && !rtl, |d| d.pl(if rail { px(8.) } else { px(24.) }).pr(if pin_at_edge { px(pin_gap) } else { px(8.) }))
+            .when(windows_theme && rtl, |d| d.pr(if rail { px(8.) } else { px(24.) }).pl(if pin_at_edge { px(pin_gap) } else { px(8.) }))
             .when(!windows_theme, |d| d.px_2())
             .when(!compact && !medium, |d| d.py_1())
             .when(medium, |d| d.py(px(2.)))
@@ -8228,12 +8239,22 @@ impl Workspace {
                     }),
             )
             .when(!rail, |d| {
+                let shown_label = if rtl { crate::rtl::ui_text(&label) } else { label };
                 d.child(
                     v_flex()
                         .flex_1()
                         .overflow_hidden()
                         // (room for the eject button, which stands over the name's line so the drive's bar keeps its full width)
-                        .child(div().whitespace_nowrap().overflow_hidden().text_ellipsis().when(eject_letter.is_some(), |d| d.pr(px(22.))).child(label))
+                        .child(
+                            div()
+                                .whitespace_nowrap()
+                                .overflow_hidden()
+                                .text_ellipsis()
+                                .when(rtl, |d| d.text_right())
+                                .when(eject_letter.is_some() && !rtl, |d| d.pr(px(22.)))
+                                .when(eject_letter.is_some() && rtl, |d| d.pl(px(22.)))
+                                .child(shown_label),
+                        )
                         .children(extra),
                 )
             })
@@ -8269,7 +8290,8 @@ impl Workspace {
                     div()
                         .id((eject_id.clone(), "eject"))
                         .absolute()
-                        .right(px(if windows_theme { 8. } else { 6. }))
+                        .when(!rtl, |d| d.right(px(if windows_theme { 8. } else { 6. })))
+                        .when(rtl, |d| d.left(px(if windows_theme { 8. } else { 6. })))
                         .top(px(if extra_compact { 0. } else { 4. }))
                         .size(px(if extra_compact { row_h.min(24.) } else { 24. }))
                         .flex()
@@ -8465,12 +8487,14 @@ impl Workspace {
         // Accessibility › Visual effects); otherwise the thin one that shows while scrolling, as Explorer's own and our list's (issue
         // 419: it stood there wide whatever that setting said). Not on the rail, which keeps no room for it.
         let classic_bar = explorer_look && !rail && sidebar_scrollable && rf_win::scrollbars::always_shown();
+        let rtl = crate::i18n::is_rtl();
         let header = |t: &'static str| {
             if rail {
                 let d = div().mx_2().my(px(if extra_compact { 4. } else { 8. })).h(px(1.));
                 return if explorer_look { d.flex_shrink_0().bg(section_divider) } else { d.bg(p.divider) };
             }
             let d = div()
+                .when(rtl, |d| d.text_right())
                 .px_2()
                 .pt(px(if extra_compact { 4. } else if compact { 8. } else { 12. }))
                 .pb(px(if extra_compact { 2. } else { 4. }))
@@ -8878,11 +8902,13 @@ impl Workspace {
                 col = col.child(
                     h_flex()
                         .id(("sb-stopped-drive", i))
+                        .when(rtl, |d| d.flex_row_reverse())
                         .role(Role::ListItem)
                         .aria_label(label.clone())
                         .flex_shrink_0()
                         .min_h(px(row_h))
-                        .when(explorer_look, |d| d.pl(px(24.)).pr(px(8.)))
+                        .when(explorer_look && !rtl, |d| d.pl(px(24.)).pr(px(8.)))
+                        .when(explorer_look && rtl, |d| d.pr(px(24.)).pl(px(8.)))
                         .when(!explorer_look, |d| d.px_2())
                         .when(!compact && !medium, |d| d.py_1())
                         .when(medium, |d| d.py(px(2.)))
@@ -8992,7 +9018,7 @@ impl Workspace {
                         .justify_center()
                         .rounded(px(4.))
                         .hover(|d| d.bg(p.hover))
-                        .child(Icon::new(if open { L::ChevronDown } else { L::ChevronRight }).size(px(12.)).text_color(p.text_tertiary))
+                        .child(Icon::new(if open { L::ChevronDown } else if rtl { L::ChevronLeft } else { L::ChevronRight }).size(px(12.)).text_color(p.text_tertiary))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if !this.open_libraries.remove(&file) {
@@ -9003,16 +9029,18 @@ impl Workspace {
                         }))
                         .into_any_element()
                 });
-                // (the chevron stands on the row's right, over it: the row's own extra slot is the line under the name)
+                // (the chevron stands on the row's trailing edge, over it: the row's own extra slot is the line under the name)
                 let row = self.sidebar_item(("sb-lib", i).into(), L::Library, p.accent, l.name, loc, active, false, None, p, cx, crate::icon_theme::FOLDER_NAMES);
-                col = col.child(div().relative().child(row).children(toggle.map(|t| div().absolute().right(px(10.)).top_0().bottom_0().flex().items_center().child(t))));
+                col = col.child(div().relative().child(row).children(toggle.map(|t| {
+                    div().absolute().when(!rtl, |d| d.right(px(10.))).when(rtl, |d| d.left(px(10.))).top_0().bottom_0().flex().items_center().child(t)
+                })));
                 if open {
                     for (j, folder) in l.folders.iter().enumerate() {
                         let floc = Location::Path(folder.clone());
                         let factive = cur == floc;
                         let name = rf_core::history::display_name(folder);
                         let row = self.sidebar_item(("sb-lib-f", i * 1000 + j).into(), L::Folder, p.text_secondary, name, floc, factive, false, None, p, cx, crate::icon_theme::FOLDER_NAMES);
-                        col = col.child(div().pl(px(16.)).child(row));
+                        col = col.child(div().when(!rtl, |d| d.pl(px(16.))).when(rtl, |d| d.pr(px(16.))).child(row));
                     }
                 }
             }
@@ -9242,6 +9270,7 @@ impl Workspace {
         if rail {
             return heading.into_any_element();
         }
+        let rtl = crate::i18n::is_rtl();
         let explorer_look = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
         let group: SharedString = format!("sb-fold-{key}").into();
         let hover_text = p.text_secondary;
@@ -9255,11 +9284,12 @@ impl Workspace {
             .child(
                 heading
                     .flex()
+                    .when(rtl, |d| d.flex_row_reverse())
                     .items_center()
                     .justify_between()
                     .gap_1()
                     .group_hover(group, move |s| s.text_color(hover_text))
-                    .child(Icon::new(if folded { L::ChevronRight } else { L::ChevronDown }).size(px(12.)).flex_shrink_0().text_color(p.text_tertiary)),
+                    .child(Icon::new(if folded { if rtl { L::ChevronLeft } else { L::ChevronRight } } else { L::ChevronDown }).size(px(12.)).flex_shrink_0().text_color(p.text_tertiary)),
             )
             .on_click(cx.listener(move |this, _, window, cx| {
                 // the folder tree folded while the keyboard is in it: the keyboard goes to the file list, a tree off the screen would
@@ -9312,7 +9342,8 @@ impl Workspace {
                     .on_click(move |_, _, _| open_in_ide(dir.clone(), ide.clone()))
             })
         };
-        let mut left = h_flex().gap_3();
+        let rtl = crate::i18n::is_rtl();
+        let mut left = h_flex().when(rtl, |d| d.flex_row_reverse()).gap_3();
         let mut busy = false;
         let mut has_dur = false;
         if in_folder {
@@ -9370,6 +9401,7 @@ impl Workspace {
         });
         let perf = cx.global::<crate::settings::Settings>().show_perf_info;
         h_flex()
+            .when(rtl, |d| d.flex_row_reverse())
             .h(px(32.))
             .flex_shrink_0()
             .px_3()
@@ -11034,6 +11066,7 @@ impl Render for Workspace {
                 .detach();
             }
         }
+        let rtl = crate::i18n::is_rtl();
         let peek = (peek_wanted || self.rail_peek_closing).then(|| {
             self.sidebar_rail = false;
             self.set_tree_peek(true);
@@ -11045,15 +11078,14 @@ impl Render for Workspace {
                 .id("rail-peek")
                 .absolute()
                 .top_0()
-                .left_0()
+                .when(!rtl, |d| d.left_0().border_r_1().rounded_r(theme::RADIUS))
+                .when(rtl, |d| d.right_0().border_l_1().rounded_l(theme::RADIUS))
                 .h_full()
                 .w(px(full_w))
                 // (the sidebar inside keeps its full width while the panel's own width moves: nothing in it is laid out anew)
                 .overflow_hidden()
                 .bg(rail_peek_bg_color(glass_on, self.rail_peek_bg.filter(|c| rail_peek_color_matches(*c, p.dark)), p.content_bg))
-                .border_r_1()
                 .border_color(p.border)
-                .rounded_r(theme::RADIUS)
                 .shadow_lg()
                 // the content under it gets no hover, drag or press while it is out (Discord, 2026-11-30: a folder's details card,
                 // the splitter's cursor and a marquee showed through it)
@@ -11065,7 +11097,7 @@ impl Render for Workspace {
                 .child(div().h_full().w(px(full_w)).flex_shrink_0().child(full))
                 // the rail's own handle lies under this panel while it is out: the panel's edge sizes the sidebar too, so a rail made by
                 // dragging can be dragged wide again (a user on Discord, 2026-11-20: "now seems impossible")
-                .child(resize_handle("rail-peek-resize", ResizeSidebar, false));
+                .child(resize_handle("rail-peek-resize", ResizeSidebar, rtl));
             if !crate::settings::animations() {
                 return panel.into_any_element();
             }
@@ -11112,6 +11144,7 @@ impl Render for Workspace {
                     })
             };
             h_flex()
+                .when(rtl, |d| d.flex_row_reverse())
                 .flex_shrink_0()
                 .px_3()
                 .py_1()
@@ -11122,7 +11155,7 @@ impl Render for Workspace {
                 .text_xs()
                 .text_color(p.text_secondary)
                 .child(Icon::new(L::Star).size(px(12.)).text_color(p.accent))
-                .child(div().flex_1().child(t!("rustyfiles işinize yarıyor mu? GitHub'da bir yıldız, başkalarının da bulmasına yardım eder.")))
+                .child(div().flex_1().when(rtl, |d| d.text_right()).child(t!("rustyfiles işinize yarıyor mu? GitHub'da bir yıldız, başkalarının da bulmasına yardım eder.")))
                 .child(action("star-yes", t!("Yıldız ver"), true))
                 .child(action("star-no", t!("Bir daha gösterme"), false))
         });
@@ -11166,6 +11199,7 @@ impl Render for Workspace {
                     })
             };
             h_flex()
+                .when(rtl, |d| d.flex_row_reverse())
                 .flex_shrink_0()
                 .px_3()
                 .py_1()
@@ -11176,7 +11210,7 @@ impl Render for Workspace {
                 .text_xs()
                 .text_color(p.text_secondary)
                 .child(Icon::new(L::Coffee).size(px(12.)).text_color(p.accent))
-                .child(div().flex_1().min_w_0().child(message))
+                .child(div().flex_1().min_w_0().when(rtl, |d| d.text_right()).child(message))
                 .child(action("coffee-yes", t!("Kahve ısmarla"), 0))
                 .child(action("coffee-later", t!("Sonra"), 1))
                 .child(action("coffee-no", t!("Bir daha gösterme"), 2))
@@ -11503,13 +11537,13 @@ impl Render for Workspace {
                         .absolute()
                         .top_0()
                         .bottom_0()
-                        .right_0()
+                        .when(!rtl, |d| d.right_0().border_l_1())
+                        .when(rtl, |d| d.left_0().border_r_1())
                         .bg(p.window_bg)
                         .shadow_lg()
-                        .border_l_1()
                         .border_color(p.divider)
                         .child(self.preview.clone())
-                        .child(resize_handle("preview-resize", ResizePreview, true)),
+                        .child(resize_handle("preview-resize", ResizePreview, !rtl)),
                 )
             } else {
                 Some(
@@ -11518,10 +11552,11 @@ impl Render for Workspace {
                         .flex_shrink_0()
                         .h_full()
                         .relative()
-                        .border_l_1()
+                        .when(!rtl, |d| d.border_l_1())
+                        .when(rtl, |d| d.border_r_1())
                         .border_color(p.divider)
                         .child(self.preview.clone())
-                        .child(resize_handle("preview-resize", ResizePreview, true)),
+                        .child(resize_handle("preview-resize", ResizePreview, !rtl)),
                 )
             }
         } else {
@@ -11545,7 +11580,7 @@ impl Render for Workspace {
         let main_row: AnyElement = if preview_bottom {
             self.preview_bottom_row(list_slot, shelf, bottom_pane, cx)
         } else {
-            h_flex().flex_1().min_h_0().relative().child(list_slot).children(shelf).children(preview).into_any_element()
+            h_flex().when(rtl, |d| d.flex_row_reverse()).flex_1().min_h_0().relative().child(list_slot).children(shelf).children(preview).into_any_element()
         };
 
         v_flex()
@@ -11782,17 +11817,26 @@ impl Render for Workspace {
                 // The column of tabs (issue 1790) stands beside the toolbar and the file list, from the top of the window: a
                 // browser's vertical tabs. With the strip at the top it is the window it always was.
                 let content_area = h_flex()
+                    .when(rtl, |d| d.flex_row_reverse())
                     .flex_1()
                     .min_h_0()
                     .on_drag_move(cx.listener(|this, e: &DragMoveEvent<ResizePreview>, _, cx| {
                         let s = cx.global::<crate::settings::Settings>();
-                        // (the content card's right margin and border: none in the Explorer look, none at the right when compact)
+                        // (the content card's trailing margin and border: none in the Explorer look, none when compact)
                         let margin = if s.windows_file_explorer_theme || s.compact_window { 0. } else { 9. };
-                        let w = f32::from(e.bounds.right() - e.event.position.x) - margin;
+                        let w = if crate::i18n::is_rtl() {
+                            f32::from(e.event.position.x - e.bounds.left()) - margin
+                        } else {
+                            f32::from(e.bounds.right() - e.event.position.x) - margin
+                        };
                         this.set_pane_width(false, w, cx);
                     }))
                     .on_drag_move(cx.listener(|this, e: &DragMoveEvent<ResizeSidebar>, _, cx| {
-                        let w = f32::from(e.event.position.x - e.bounds.left());
+                        let w = if crate::i18n::is_rtl() {
+                            f32::from(e.bounds.right() - e.event.position.x)
+                        } else {
+                            f32::from(e.event.position.x - e.bounds.left())
+                        };
                         this.set_pane_width(true, w, cx);
                     }))
                     .children(sidebar.map(|s| {
@@ -11801,9 +11845,10 @@ impl Render for Workspace {
                             .h_full()
                             .relative()
                             .flex_shrink_0()
-                            .when(windows_theme && !glass_peek, |d| d.border_r_1().border_color(p.divider))
+                            .when(windows_theme && !glass_peek && !rtl, |d| d.border_r_1().border_color(p.divider))
+                            .when(windows_theme && !glass_peek && rtl, |d| d.border_l_1().border_color(p.divider))
                             .child(div().h_full().when(glass_peek, |d| d.opacity(0.)).child(s))
-                            .child(resize_handle("sidebar-resize", ResizeSidebar, false))
+                            .child(resize_handle("sidebar-resize", ResizeSidebar, rtl))
                             // on the rail, a pointer that RESTS opens the full sidebar over the content: a pointer only passing over
                             // the rail (on its way from the window's edge to the list, in an Open/Save dialog that starts with the rail)
                             // opened it and covered the files; the Dock had the same fault and the same cure (5 units, 50 ms)
@@ -11862,11 +11907,14 @@ impl Render for Workspace {
                             .overflow_hidden()
                             .flex()
                             .flex_col()
-                            // (compact: no margin and no round corners at the right and the bottom, only the edges that face the
+                            // (compact: no margin and no round corners at the trailing edge and the bottom, only the edges that face the
                             // sidebar and the bars)
-                            .when(!windows_theme && !compact, |d| d.mr_2().rounded(theme::RADIUS).border_1().border_color(p.border))
-                            .when(left_inset > 0., |d| d.ml_2())
-                            .when(!windows_theme && compact, |d| d.rounded_tl(theme::RADIUS).border_l_1().border_t_1().border_color(p.border))
+                            .when(!windows_theme && !compact && !rtl, |d| d.mr_2().rounded(theme::RADIUS).border_1().border_color(p.border))
+                            .when(!windows_theme && !compact && rtl, |d| d.ml_2().rounded(theme::RADIUS).border_1().border_color(p.border))
+                            .when(left_inset > 0. && !rtl, |d| d.ml_2())
+                            .when(left_inset > 0. && rtl, |d| d.mr_2())
+                            .when(!windows_theme && compact && !rtl, |d| d.rounded_tl(theme::RADIUS).border_l_1().border_t_1().border_color(p.border))
+                            .when(!windows_theme && compact && rtl, |d| d.rounded_tr(theme::RADIUS).border_r_1().border_t_1().border_color(p.border))
                             .children(content_commandbar)
                             .children(filter_strip)
                             // (in the Open / Save dialog, a click in the list is the user's own pick: PickSession::touched)

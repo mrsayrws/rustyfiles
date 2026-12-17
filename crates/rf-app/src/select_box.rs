@@ -109,8 +109,12 @@ fn field(id: impl Into<SharedString>, p: &Palette, label: impl Into<SharedString
     } else {
         (base.px_3().rounded(theme::RADIUS_SM).bg(p.hover).border_1().border_color(p.border).hover(|s| s.border_color(p.text_tertiary)), L::ChevronsUpDown)
     };
+    let rtl = crate::i18n::is_rtl();
+    let label_text: SharedString = label.into();
+    let shown_label: SharedString = if rtl { crate::rtl::ui_text(&label_text).into() } else { label_text };
     field
-        .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(label.into()))
+        .when(rtl, |d| d.flex_row_reverse())
+        .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().when(rtl, |d| d.text_right()).child(shown_label))
         .child(Icon::new(chevron).size(px(14.)).text_color(p.text_secondary))
         .child(canvas(move |b, _, _| seen.set(b), |_, _, _, _| {}).absolute().top_0().left_0().size_full())
         .on_click(move |_, window, cx| {
@@ -126,10 +130,11 @@ fn field(id: impl Into<SharedString>, p: &Palette, label: impl Into<SharedString
         .into_any_element()
 }
 
-/// Turkish-insensitive search key: case, dotted/dotless i and common accents don't matter.
+/// Case-, Turkish-accent- and Arabic-diacritic-insensitive search key.
 fn fold(s: &str) -> String {
     s.chars()
         .flat_map(|c| c.to_lowercase())
+        .filter(|&c| !matches!(c, '\u{0307}' | '\u{064B}'..='\u{065F}' | '\u{0670}' | '\u{0640}'))
         .map(|c| match c {
             'ı' | 'í' | 'ì' | 'î' | 'ï' => 'i',
             'ç' | 'ć' | 'č' => 'c',
@@ -141,9 +146,11 @@ fn fold(s: &str) -> String {
             'é' | 'è' | 'ê' | 'ë' => 'e',
             'ñ' | 'ń' => 'n',
             'ž' | 'ź' | 'ż' => 'z',
+            'أ' | 'إ' | 'آ' | 'ٱ' => 'ا',
+            'ى' => 'ي',
+            'ة' => 'ه',
             other => other,
         })
-        .filter(|c| *c != '\u{307}') // the dot left over from lowercasing "İ"
         .collect()
 }
 
@@ -500,11 +507,13 @@ impl Render for SelectView {
             }
             list = list.child(liquid::highlight_capsule(y, &m, p.dark));
         }
+        let rtl = crate::i18n::is_rtl();
         for (pos, &ix) in self.shown.iter().enumerate() {
             let c = &self.choices[ix];
             let disabled = c.disabled;
             let row = h_flex()
                 .id(("opt", ix))
+                .when(rtl, |d| d.flex_row_reverse())
                 .flex_shrink_0()
                 .h(px(m.row_h))
                 .gap_2()
@@ -519,14 +528,16 @@ impl Render for SelectView {
                     }))
                     .on_click(cx.listener(move |this, _, _, cx| this.pick(pos, cx)))
                 });
+            let shown_label: SharedString = if rtl { crate::rtl::ui_text(&c.label).into() } else { c.label.clone() };
             let label = div()
                 .flex_1()
                 .min_w_0()
                 .overflow_hidden()
                 .text_ellipsis()
                 .whitespace_nowrap()
+                .when(rtl, |d| d.text_right())
                 .when(disabled, |d| d.text_color(p.text_tertiary))
-                .child(c.label.clone());
+                .child(shown_label);
             list = list.child(if liquid {
                 // the tick at the leading edge, the others make room for it; no fill of its own: the capsule behind is the highlight
                 row.px_3()
@@ -589,6 +600,11 @@ mod tests {
         assert_eq!(filter(&labels, "p"), vec![3]);
         assert_eq!(filter(&labels, ""), vec![0, 1, 2, 3]);
         assert_eq!(filter(&labels, "e"), vec![0, 1, 2, 3]); // "English" starts, the rest contain
+
+        // Arabic normalization: alef forms, taa marbuta, and diacritics match cleanly.
+        let ar_labels: Vec<SharedString> = ["العربية", "إعدادات", "الإنجليزية"].into_iter().map(Into::into).collect();
+        assert_eq!(filter(&ar_labels, "العربيه"), vec![0]);
+        assert_eq!(filter(&ar_labels, "اعدادات"), vec![1]);
     }
 
     #[test]

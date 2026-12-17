@@ -10724,7 +10724,8 @@ impl FolderView {
                 .cursor_pointer()
                 .hover(|s| s.bg(p.tile_hover))
         };
-        let section = |title: &'static str| div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(title);
+        let rtl = crate::i18n::is_rtl();
+        let section = |title: &'static str| div().when(rtl, |d| d.text_right()).text_sm().font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(title);
         let freedesktop = matches!(crate::settings::icon_theme(), crate::settings::IconThemePref::Freedesktop);
         let pack = crate::settings::icon_theme_pack();
         // All pack work is queued on the image cache; the first paint uses the Lucide fallback.
@@ -10801,8 +10802,9 @@ impl FolderView {
             let picture = item_icon(cx, &f.path, &names, Category::Folder, "", true, 28.);
             pinned_grid = pinned_grid.child(
                 card(("pin", i).into())
+                    .when(rtl, |d| d.items_end())
                     .child(home_icon(picture.or(shell_icon), f.icon, 28., (!windows_file_explorer_theme).then_some(p.accent)))
-                    .child(div().text_sm().child(labels[i].clone()))
+                    .child(div().when(rtl, |d| d.text_right()).text_sm().child(if rtl { crate::rtl::ui_text(&labels[i]) } else { labels[i].clone() }))
                     .when(picked(&path), |d| d.bg(p.selection).border_color(p.accent))
                     .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| this.home_tile_click(path.clone(), ev, cx)))
                     // the sidebar's menu for the folder (Open in a new tab, Remove from the sidebar, …), as the drive tiles have it
@@ -10933,6 +10935,7 @@ impl FolderView {
                     .min_w_0()
                     .child(
                         h_flex()
+                            .when(rtl, |d| d.flex_row_reverse())
                             .gap_3()
                             .items_center()
                             .child(home_icon(pack_icon(cx, places::drive_icon_names(d.kind), 28.).or(shell_icon), places::drive_icon(&d), 28., (!windows_file_explorer_theme).then_some(p.text_secondary)))
@@ -10947,15 +10950,17 @@ impl FolderView {
                                         // the whole name on hover, as it is cut short when it does not fit
                                         let full: SharedString = crate::places::drive_name(&d).into();
                                         let tip = full.clone();
+                                        let shown: SharedString = if rtl { crate::rtl::ui_text(&full).into() } else { full };
                                         div()
                                             .id(("drive-name", i))
+                                            .when(rtl, |d| d.text_right())
                                             .text_sm()
                                             .min_w_0()
                                             .overflow_hidden()
                                             .text_ellipsis()
                                             .whitespace_nowrap()
                                             .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(w, cx))
-                                            .child(full)
+                                            .child(shown)
                                     })
                                     .child(
                                         div()
@@ -10965,9 +10970,10 @@ impl FolderView {
                                             .bg(p.pressed)
                                             .child(div().h_full().rounded_full().bg(bar_color).w(relative(frac))),
                                     )
-                                    // free of total, and how full in per cent at the right (a Discord request: the card had room for it)
+                                    // free of total, and how full in per cent at the trailing edge (a Discord request: the card had room for it)
                                     .child(
                                         h_flex()
+                                            .when(rtl, |d| d.flex_row_reverse())
                                             .justify_between()
                                             .gap_2()
                                             .min_w_0()
@@ -11077,12 +11083,13 @@ impl FolderView {
                 card(("home-tag", id as usize).into())
                     .child(
                         h_flex()
+                            .when(rtl, |d| d.flex_row_reverse())
                             .gap_2()
                             .items_center()
                             .child(div().size(px(10.)).flex_shrink_0().rounded_full().bg(crate::tags::color(color)))
-                            .child(div().flex_1().min_w_0().text_sm().overflow_hidden().text_ellipsis().whitespace_nowrap().child(crate::i18n::td(&name))),
+                            .child(div().flex_1().min_w_0().when(rtl, |d| d.text_right()).text_sm().overflow_hidden().text_ellipsis().whitespace_nowrap().child(crate::i18n::td(&name))),
                     )
-                    .child(div().text_xs().text_color(p.text_secondary).child(crate::i18n::items(count)))
+                    .child(div().when(rtl, |d| d.text_right()).text_xs().text_color(p.text_secondary).child(crate::i18n::items(count)))
                     .on_click(cx.listener(move |this, _, _, cx| this.navigate(Location::Tag(id), cx))),
             );
         }

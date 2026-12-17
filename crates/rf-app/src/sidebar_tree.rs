@@ -926,6 +926,7 @@ impl SidebarTree {
             None => theme::kind_color(crate::icons::Category::Folder, p.dark),
         };
         let icon_color = if hidden { icon_color.opacity(0.55) } else { icon_color };
+        let rtl = crate::i18n::is_rtl();
         let chevron: AnyElement = if slow {
             // the first listing is taking long: a quiet pulse where the chevron goes
             div()
@@ -936,7 +937,7 @@ impl SidebarTree {
                 })
                 .into_any_element()
         } else if can_expand {
-            Icon::new(if expanded { L::ChevronDown } else { L::ChevronRight }).size(px(12.)).text_color(p.text_tertiary).into_any_element()
+            Icon::new(if expanded { L::ChevronDown } else if rtl { L::ChevronLeft } else { L::ChevronRight }).size(px(12.)).text_color(p.text_tertiary).into_any_element()
         } else {
             div().into_any_element()
         };
@@ -951,6 +952,7 @@ impl SidebarTree {
         let row_h = self.row_h;
         h_flex()
             .id(("tree-row", id as usize))
+            .when(rtl, |d| d.flex_row_reverse())
             // (a folder the screen reader reads by its name, its level and whether its branch is open)
             .role(Role::TreeItem)
             .aria_label(info.label.to_string())
@@ -959,8 +961,8 @@ impl SidebarTree {
             .when(can_expand, |d| d.aria_expanded(expanded))
             .h(px(self.row_h))
             .w_full()
-            .pl(px(pad))
-            .pr_2()
+            .when(!rtl, |d| d.pl(px(pad)).pr_2())
+            .when(rtl, |d| d.pr(px(pad)).pl_2())
             .gap_1()
             .items_center()
             .rounded(theme::RADIUS_SM)
@@ -983,7 +985,8 @@ impl SidebarTree {
                     .w(px(16.))
                     .h(px(self.row_h))
                     .flex_shrink_0()
-                    .when(cut < 0., |d| d.ml(px(cut)))
+                    .when(cut < 0. && !rtl, |d| d.ml(px(cut)))
+                    .when(cut < 0. && rtl, |d| d.mr(px(cut)))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -1019,6 +1022,7 @@ impl SidebarTree {
                     .overflow_hidden()
                     .text_ellipsis()
                     .whitespace_nowrap()
+                    .when(rtl, |d| d.text_right())
                     .when(hidden, |d| d.opacity(0.7))
                     .child(crate::rtl::display_text(&info.label)),
             )

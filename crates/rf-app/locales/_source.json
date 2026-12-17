@@ -20977,5 +20977,125 @@
   "key": "Başlat panelinin ya da Dock menüsünün güç menüsünde Yeniden başlat ya da Kapat seçilince onay adımı atlanır",
   "tr": "Başlat panelinin ya da Dock menüsünün güç menüsünde Yeniden başlat ya da Kapat seçilince onay adımı atlanır",
   "en": "Skip the confirmation step when choosing Restart or Shut down in the power menu of the Start panel or Dock menu"
+ },
+ {
+  "id": "bea379a6",
+  "key": "Bu bilgisayar yerine Ana Sayfayı aç",
+  "tr": "Bu bilgisayar yerine Ana Sayfayı aç",
+  "en": "Open Home instead of This PC"
+ },
+ {
+  "id": "1718a847",
+  "key": "Kenar çubuğundan, adres çubuğundan ya da bir sürücünün kökünden üst klasöre çıkınca Bu bilgisayar yerine sürücüleri de gösteren Ana Sayfa açılır. Geri düğmesi Bu bilgisayara dönmez.",
+  "tr": "Kenar çubuğundan, adres çubuğundan ya da bir sürücünün kökünden üst klasöre çıkınca Bu bilgisayar yerine sürücüleri de gösteren Ana Sayfa açılır. Geri düğmesi Bu bilgisayara dönmez.",
+  "en": "Going to This PC from the sidebar, the address bar or Up from a drive's root opens Home, which shows the drives too. Back never returns to This PC."
+ },
+ {
+  "id": "b68a3848",
+  "key": "Total Commander tuşları (F5 kopyala, F6 taşı, F7 yeni klasör, Insert işaretle)",
+  "tr": "Total Commander tuşları (F5 kopyala, F6 taşı, F7 yeni klasör, Insert işaretle)",
+  "en": "Total Commander keys (F5 copy, F6 move, F7 new folder, Insert marks)"
+ },
+ {
+  "id": "ac5112db",
+  "key": "Dosya listesinde F5 ve F6 seçimi diğer panele kopyalar ve taşır (tek panelde bir klasör sorarlar), F7 yeni klasör açar, Insert imleçteki öğeyi işaretleyip bir alta geçer. Yenileme Ctrl+R ile yapılır; paneller arasında Tab ya da komut paletiyle geçilir.",
+  "tr": "Dosya listesinde F5 ve F6 seçimi diğer panele kopyalar ve taşır (tek panelde bir klasör sorarlar), F7 yeni klasör açar, Insert imleçteki öğeyi işaretleyip bir alta geçer. Yenileme Ctrl+R ile yapılır; paneller arasında Tab ya da komut paletiyle geçilir.",
+  "en": "In the file list F5 and F6 copy and move the selection to the other pane (with one pane they ask for a folder), F7 makes a new folder, Insert marks the item under the cursor and moves down. Refresh with Ctrl+R; switch panes with Tab or the command palette."
+ },
+ {
+  "id": "82d60360",
+  "key": "Yalnızca ana sayfa",
+  "tr": "Yalnızca ana sayfa",
+  "en": "Home only"
+ },
+ {
+  "id": "4bd59b9b",
+  "key": "Listenin başında üst klasör (..) satırı",
+  "tr": "Listenin başında üst klasör (..) satırı",
+  "en": "Parent folder (..) row at the top of the list"
+ },
+ {
+  "id": "00cf9a3a",
+  "key": "Ayrıntılar ve Izgara görünümünde. Çift tıklamak ya da üzerindeyken Enter üst klasöre çıkar; seçilmez, sayılmaz, sürüklenmez.",
+  "tr": "Ayrıntılar ve Izgara görünümünde. Çift tıklamak ya da üzerindeyken Enter üst klasöre çıkar; seçilmez, sayılmaz, sürüklenmez.",
+  "en": "In the Details and Grid views. A double-click, or Enter while it has the keyboard, goes up a folder; it is never selected, counted or dragged."
+ },
+ {
+  "id": "738b906d",
+  "key": "Klasöre kopyala",
+  "tr": "Klasöre kopyala",
+  "en": "Copy to a folder"
+ },
+ {
+  "id": "038d5fde",
+  "key": "Simge üzerinde kaydırarak sistemin sesini ayarla",
+  "tr": "Simge üzerinde kaydırarak sistemin sesini ayarla",
+  "en": "Scroll over an icon to change the overall volume"
+ },
+ {
+  "id": "43174f0d",
+  "key": "Açıkken bir uygulamanın Dock simgesi üzerinde fare tekerleğini çevirmek o uygulamanın sesi yerine sistemin sesini açar ya da kısar; düzey simgenin üzerinde kısa süre gösterilir. Kapalıyken uygulamanın kendi sesi değişir.",
+  "tr": "Açıkken bir uygulamanın Dock simgesi üzerinde fare tekerleğini çevirmek o uygulamanın sesi yerine sistemin sesini açar ya da kısar; düzey simgenin üzerinde kısa süre gösterilir. Kapalıyken uygulamanın kendi sesi değişir.",
+  "en": "When on, turning the mouse wheel over an app's Dock icon turns the overall volume up or down instead of that app's own volume; the level is shown on the icon for a moment. When off, the app's own volume changes."
+ },
+ {
+  "id": "4118774c",
+  "key": "Çift bölmede her bölmenin Geri ve Yukarı düğmeleri",
+  "tr": "Çift bölmede her bölmenin Geri ve Yukarı düğmeleri",
+  "en": "Back and Up buttons on each pane (dual pane)"
+ },
+ {
+  "id": "84b03d91",
+  "key": "Her bölmenin üstündeki şeritte yalnızca o bölmeyi yöneten küçük Geri ve Yukarı düğmeleri durur; bölme yolları kapalı olsa da şerit görünür.",
+  "tr": "Her bölmenin üstündeki şeritte yalnızca o bölmeyi yöneten küçük Geri ve Yukarı düğmeleri durur; bölme yolları kapalı olsa da şerit görünür.",
+  "en": "The strip above each pane has small Back and Up buttons that act on that pane only; the strip shows even with the pane paths off."
+ },
+ {
+  "id": "7df93e54",
+  "key": "Yukarı",
+  "tr": "Yukarı",
+  "en": "Up"
+ },
+ {
+  "id": "098031b0",
+  "key": "Çift bölmeli sekmenin üzerine gelince öbür bölmenin klasörü",
+  "tr": "Çift bölmeli sekmenin üzerine gelince öbür bölmenin klasörü",
+  "en": "Other pane's folder when pointing at a dual-pane tab"
+ },
+ {
+  "id": "2b375766",
+  "key": "İşaretçi çift bölmeli bir sekmenin üzerindeyken, başlıkta görünmeyen bölmenin klasörü sekmenin altında açılan bir kartta yazar",
+  "tr": "İşaretçi çift bölmeli bir sekmenin üzerindeyken, başlıkta görünmeyen bölmenin klasörü sekmenin altında açılan bir kartta yazar",
+  "en": "While the pointer is on a dual-pane tab, a card that folds out under it names the folder of the pane its title does not show"
+ },
+ {
+  "id": "953443d8",
+  "key": "Tab ile sekmeler, kenar çubuğu ve paneller arasında dolaş",
+  "tr": "Tab ile sekmeler, kenar çubuğu ve paneller arasında dolaş",
+  "en": "Tab moves between the tabs, the sidebar and the panes"
+ },
+ {
+  "id": "779b847e",
+  "key": "Tab ve Shift+Tab sırayla sekme çubuğuna (Sol/Sağ sekme seçer, Enter getirir), kenar çubuğuna (klasör ağacı ya da yerler; oklar gezinir, Enter açar), sol ve sağ panele geçer. Odaklanan yer bir çerçeveyle gösterilir.",
+  "tr": "Tab ve Shift+Tab sırayla sekme çubuğuna (Sol/Sağ sekme seçer, Enter getirir), kenar çubuğuna (klasör ağacı ya da yerler; oklar gezinir, Enter açar), sol ve sağ panele geçer. Odaklanan yer bir çerçeveyle gösterilir.",
+  "en": "Tab and Shift+Tab go in turn to the tab bar (Left/Right pick a tab, Enter brings it forward), the sidebar (the folder tree or the places; the arrows move, Enter opens), and the left and right panes. The focused part is outlined."
+ },
+ {
+  "id": "5e98f72b",
+  "key": "Pil azaldı",
+  "tr": "Pil azaldı",
+  "en": "Low battery"
+ },
+ {
+  "id": "d7cba96d",
+  "key": "Pilde",
+  "tr": "Pilde",
+  "en": "On battery"
+ },
+ {
+  "id": "7f2df6be",
+  "key": "Çıkarılabilir",
+  "tr": "Çıkarılabilir",
+  "en": "Removable"
  }
 ]

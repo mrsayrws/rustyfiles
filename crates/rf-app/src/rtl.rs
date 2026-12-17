@@ -1,13 +1,24 @@
+use std::cell::RefCell;
 use std::ops::Range;
+use std::rc::Rc;
 
 use gpui_kit::{
-    AbsoluteLength, AnyElement, App, Bounds, ContentMask, Context, Element, ElementId, Entity, GlobalElementId, Hsla, InspectorElementId,
-    IntoElement, KeyDownEvent, LayoutId, Pixels, TextRun, Window,
+    AbsoluteLength, AnyElement, App, AvailableSpace, Bounds, ContentMask, Context, Element, ElementId, Entity, GlobalElementId, Hsla,
+    InspectorElementId, IntoElement, KeyDownEvent, LayoutId, ParentElement, Pixels, ShapedLine, SharedString, Style, TextAlign,
+    TextRun, Window,
     base::input::{InputBaseState, InputModeKind},
-    fill, point, size,
+    div, fill, point, relative, size,
 };
 use unicode_bidi::{BidiClass, BidiInfo, Level, bidi_class};
 use unicode_segmentation::UnicodeSegmentation;
+
+/// Right-to-Left Mark (`U+200F`, strong `R` class): ensures DirectWrite sets `DWRITE_READING_DIRECTION_RIGHT_TO_LEFT`
+/// even when an Arabic UI string begins with Latin text or a product name (e.g. "ZIP لا يُخفي...").
+const RLM: &str = "\u{200F}";
+const RLE: &str = "\u{202B}";
+const PDF: &str = "\u{202C}";
+const LRI: &str = "\u{2066}";
+const PDI: &str = "\u{2069}";
 
 pub fn display_text(text: &str) -> String {
     if text.starts_with('\u{2067}') && text.ends_with('\u{2069}') {
@@ -17,6 +28,152 @@ pub fn display_text(text: &str) -> String {
         format!("\u{2067}{text}\u{2069}")
     } else {
         text.to_owned()
+    }
+}
+
+/// Prepares a UI string for RTL rendering when it contains RTL script.
+/// If a translated Arabic string begins with a Latin token (e.g. "ZIP ..." or "Ctrl+T ..."),
+/// prepending RLM guarantees an RTL paragraph base direction in DirectWrite while keeping the
+/// Latin token itself left-to-right.
+pub fn ui_text(text: &str) -> String {
+    if !has_rtl(text) || first_strong_is_rtl(text) || text.starts_with(RLM) {
+        text.to_owned()
+    } else {
+        format!("{RLM}{text}")
+    }
+}
+
+/// Wraps a left-to-right token (file path, URL, extension, drive letter, keyboard shortcut)
+/// in a Unicode Left-to-Right Isolate so it stays readable inside RTL UI layouts.
+pub fn ltr_isolate(text: &str) -> String {
+    if text.is_empty() || (text.starts_with(LRI) && text.ends_with(PDI)) {
+        text.to_owned()
+    } else {
+        format!("{LRI}{text}{PDI}")
+    }
+}
+
+/// Multi-line paragraph element with proper RTL word wrapping and right alignment when Arabic/RTL
+/// is active. GPUI's built-in `LineLayout::wrap` walks glyphs in left-to-right paint order, which
+/// places the last words of an RTL sentence on the top line; this element cuts rows in logical
+/// reading order and paints each row right-aligned. In LTR mode (or for LTR-only text), it returns
+/// a plain `div().child(text)` with zero overhead.
+pub fn paragraph(text: impl Into<SharedString>) -> AnyElement {
+    let text: SharedString = text.into();
+    if !crate::i18n::is_rtl() || !has_rtl(&text) {
+        return div().child(text).into_any_element();
+    }
+    RtlParagraph::new(text).into_any_element()
+}
+
+struct RtlParagraphLaid {
+    width: Option<Pixels>,
+    rows: Vec<ShapedLine>,
+    line_height: Pixels,
+}
+
+impl RtlParagraphLaid {
+    fn matches(&self, width: Option<Pixels>) -> bool {
+        match (self.width, width) {
+            (Some(a), Some(b)) => (f32::from(a) - f32::from(b)).abs() < 0.5,
+            (None, None) => !self.rows.is_empty(),
+            _ => false,
+        }
+    }
+
+    fn widest(&self) -> Pixels {
+        self.rows.iter().map(|r| r.width()).fold(Pixels::ZERO, Pixels::max)
+    }
+}
+
+struct RtlParagraph {
+    text: SharedString,
+    laid: Rc<RefCell<RtlParagraphLaid>>,
+    shaping: Option<(TextRun, Pixels, Pixels)>,
+}
+
+impl RtlParagraph {
+    fn new(text: SharedString) -> Self {
+        Self {
+            text,
+            laid: Rc::new(RefCell::new(RtlParagraphLaid { width: None, rows: Vec::new(), line_height: Pixels::ZERO })),
+            shaping: None,
+        }
+    }
+
+    fn lay_out(text: &str, base: &TextRun, font_size: Pixels, line_height: Pixels, width: Option<Pixels>, window: &Window) -> RtlParagraphLaid {
+        let ts = window.text_system().clone();
+        let shape_plain = |range: Range<usize>| {
+            let piece = &text[range];
+            let run = TextRun { len: piece.len(), ..base.clone() };
+            ts.shape_line(piece.to_owned().into(), font_size, &[run], None)
+        };
+        let ranges = crate::look::viewers::rtl_markdown::cut_rows(text, width.map_or(f32::MAX, f32::from), |r| f32::from(shape_plain(r).width()));
+        let rows = ranges
+            .into_iter()
+            .map(|r| {
+                let slice = &text[r];
+                // RLM guarantees DirectWrite sees an RTL base direction even on rows starting with Latin/digits;
+                // RLE..PDF keeps trailing punctuation and brackets on the visual left of the Arabic line.
+                let piece = format!("{RLM}{RLE}{slice}{PDF}");
+                let run = TextRun { len: piece.len(), ..base.clone() };
+                ts.shape_line(piece.into(), font_size, &[run], None)
+            })
+            .collect();
+        RtlParagraphLaid { width, rows, line_height }
+    }
+}
+
+impl Element for RtlParagraph {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, window: &mut Window, _: &mut App) -> (LayoutId, ()) {
+        let style = window.text_style();
+        let font_size = style.font_size.to_pixels(window.rem_size());
+        let line_height = window.pixel_snap(style.line_height.to_pixels(font_size.into(), window.rem_size()));
+        let base = style.to_run(0);
+        let (text, laid, run) = (self.text.clone(), self.laid.clone(), base.clone());
+        let mut layout_style = Style::default();
+        layout_style.size.width = relative(1.).into();
+        let id = window.request_measured_layout(layout_style, move |known, available, window, _| {
+            let width = known.width.or(match available.width {
+                AvailableSpace::Definite(w) => Some(w),
+                _ => None,
+            });
+            if !laid.borrow().matches(width) {
+                *laid.borrow_mut() = Self::lay_out(&text, &run, font_size, line_height, width, window);
+            }
+            let l = laid.borrow();
+            size(width.unwrap_or_else(|| l.widest()), line_height * l.rows.len().max(1) as f32)
+        });
+        self.shaping = Some((base, font_size, line_height));
+        (id, ())
+    }
+
+    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, bounds: Bounds<Pixels>, _: &mut (), window: &mut Window, _: &mut App) {
+        if let Some((base, font_size, line_height)) = &self.shaping
+            && !self.laid.borrow().matches(Some(bounds.size.width))
+        {
+            *self.laid.borrow_mut() = Self::lay_out(&self.text, base, *font_size, *line_height, Some(bounds.size.width), window);
+        }
+    }
+
+    fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, bounds: Bounds<Pixels>, _: &mut (), _: &mut (), window: &mut Window, cx: &mut App) {
+        let laid = self.laid.borrow();
+        let lh = laid.line_height;
+        for (i, row) in laid.rows.iter().enumerate() {
+            let origin = point(bounds.left(), bounds.top() + lh * i as f32);
+            let _ = row.paint(origin, lh, TextAlign::Right, Some(bounds.size.width), window, cx);
+        }
     }
 }
 
@@ -445,6 +602,24 @@ mod tests {
         // without duplicating newline offsets or inverting paragraph 2 ahead of paragraph 1.
         let multiline = "ابت\nجحخ";
         assert_eq!(visual_boundaries(multiline), vec![6, 4, 2, 0, 13, 11, 9, 7]);
+    }
+
+    #[test]
+    fn ui_text_and_ltr_isolate_keep_bidi_direction_clear() {
+        // Arabic starting with Latin gets RLM so DirectWrite sets an RTL paragraph base direction.
+        let mixed = ui_text("ZIP لا يُخفي أسماء الملفات.");
+        assert_eq!(unicode_bidi::get_base_direction(mixed.as_str()), unicode_bidi::Direction::Rtl);
+        assert!(mixed.starts_with(RLM));
+
+        // Pure Arabic already has RTL first strong character and stays clean.
+        assert_eq!(ui_text("مجلد جديد"), "مجلد جديد");
+        // Pure English is untouched.
+        assert_eq!(ui_text("New folder"), "New folder");
+
+        // Paths, extensions, and shortcuts stay isolated LTR.
+        assert_eq!(ltr_isolate(r"C:\Users\OWNER\Downloads"), "\u{2066}C:\\Users\\OWNER\\Downloads\u{2069}");
+        assert_eq!(ltr_isolate("Ctrl+Shift+P"), "\u{2066}Ctrl+Shift+P\u{2069}");
+        assert_eq!(ltr_isolate(""), "");
     }
 
     #[test]

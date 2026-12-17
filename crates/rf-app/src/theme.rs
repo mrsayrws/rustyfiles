@@ -529,9 +529,11 @@ pub fn selection_pill(p: &Palette) -> Div {
 pub fn selection_pill_joined(p: &Palette, above: bool, below: bool) -> Div {
     let (top, bottom) = pill_insets(above, below);
     let r = px(1.5);
+    let rtl = crate::i18n::is_rtl();
     div()
         .absolute()
-        .left(px(0.))
+        .when(!rtl, |d| d.left(px(0.)))
+        .when(rtl, |d| d.right(px(0.)))
         .top(px(top))
         .bottom(px(bottom))
         .w(px(3.))

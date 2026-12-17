@@ -612,7 +612,8 @@ impl DialogView {
                 }
                 cx.notify();
             }));
-        h_flex().items_center().child(icon).child(div().flex_1()).child(buttons).into_any_element()
+        let rtl = crate::i18n::is_rtl();
+        h_flex().when(rtl, |d| d.flex_row_reverse()).items_center().child(icon).child(div().flex_1()).child(buttons).into_any_element()
     }
 
     fn value(&self, cx: &App) -> Option<String> {
@@ -674,6 +675,7 @@ impl DialogView {
     /// The check boxes, in a list that scrolls past ten rows.
     fn check_list(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let mut list = v_flex().id("dlg-checks").max_h(px(300.)).overflow_y_scroll().rounded(theme::RADIUS_SM).border_1().border_color(p.border).bg(p.content_bg);
+        let rtl = crate::i18n::is_rtl();
         for (i, c) in self.checks.iter().enumerate() {
             let on = c.on.get();
             let cell = c.on.clone();
@@ -687,6 +689,7 @@ impl DialogView {
             list = list.child(
                 h_flex()
                     .id(("dlg-check", i))
+                    .when(rtl, |d| d.flex_row_reverse())
                     .h(px(30.))
                     .px_2()
                     .gap_2()
@@ -695,7 +698,7 @@ impl DialogView {
                     .cursor_pointer()
                     .hover(|s| s.bg(p.hover))
                     .child(mark)
-                    .child(div().flex_1().min_w_0().truncate().text_sm().child(c.label.clone()))
+                    .child(div().flex_1().min_w_0().truncate().text_sm().when(rtl, |d| d.text_right()).child(c.label.clone()))
                     .child(div().flex_shrink_0().text_xs().text_color(p.text_secondary).child(c.note.clone()))
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cell.set(!cell.get());
@@ -712,8 +715,9 @@ impl Render for DialogView {
         let p = Palette::for_window(window);
         let normal_hover = p.dialog_button_hover();
         let normal_pressed = p.dialog_button_pressed();
+        let rtl = crate::i18n::is_rtl();
         let windowed = self.owner.is_some();
-        let mut buttons = h_flex().gap_2().justify_end();
+        let mut buttons = h_flex().gap_2().when(!rtl, |d| d.justify_end()).when(rtl, |d| d.flex_row_reverse().justify_end());
         for (ix, b) in self.buttons.iter().enumerate() {
             let (bg, fg) = match b.kind {
                 Kind::Primary => (p.accent, p.accent_text),
@@ -770,7 +774,7 @@ impl Render for DialogView {
             choice_rows.push(
                 v_flex()
                     .gap_1()
-                    .child(div().text_xs().text_color(p.text_secondary).child(c.label.clone()))
+                    .child(div().when(rtl, |d| d.text_right()).text_xs().text_color(p.text_secondary).child(if rtl { crate::rtl::ui_text(&c.label) } else { c.label.to_string() }))
                     .child(seg),
             );
         }
@@ -873,12 +877,12 @@ impl Render for DialogView {
                             .when(held, |d| d.min_h_0().overflow_y_scroll())
                             .p_6()
                             .gap_3()
-                            .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child(self.title.clone()))
-                            .children(self.message.clone().map(|m| div().text_sm().text_color(p.text_secondary).child(m)))
+                            .child(div().when(rtl, |d| d.text_right()).text_lg().font_weight(FontWeight::SEMIBOLD).child(if rtl { crate::rtl::ui_text(&self.title) } else { self.title.to_string() }))
+                            .children(self.message.clone().map(|m| div().w_full().text_sm().text_color(p.text_secondary).child(crate::rtl::paragraph(m))))
                             .children(self.input.as_ref().map(|i| text_box(i, self.masked, None, if self.error.is_some() { p.danger } else { p.accent }, &p)))
                             .children(self.textarea.as_ref().map(|t| textarea_box(t, if self.error.is_some() { p.danger } else { p.accent }, &p)))
                             .children(self.body.as_ref().map(|b| b.view.clone()))
-                            .children(self.error.clone().map(|e| div().text_xs().text_color(p.danger).child(e)))
+                            .children(self.error.clone().map(|e| div().w_full().text_xs().text_color(p.danger).child(crate::rtl::paragraph(e))))
                             .children(choice_rows)
                             .when(!self.checks.is_empty(), |d| d.child(self.check_list(&p, cx))),
                     ))
@@ -895,7 +899,8 @@ pub(crate) fn segmented(id: impl Into<SharedString>, options: &[SharedString], s
     let id: SharedString = id.into();
     let pick = Rc::new(pick);
     let (hover, pressed) = (p.dialog_button_hover(), p.dialog_button_pressed());
-    let mut seg = h_flex().p(px(2.)).gap(px(2.)).rounded(theme::RADIUS_SM).bg(p.content_bg).border_1().border_color(p.border);
+    let rtl = crate::i18n::is_rtl();
+    let mut seg = h_flex().when(rtl, |d| d.flex_row_reverse()).p(px(2.)).gap(px(2.)).rounded(theme::RADIUS_SM).bg(p.content_bg).border_1().border_color(p.border);
     for (oi, o) in options.iter().enumerate() {
         let on = oi == selected;
         let pick = pick.clone();
