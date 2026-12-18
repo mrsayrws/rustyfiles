@@ -160,6 +160,8 @@ windows = { version = "0.62", features = [
     "Devices_Enumeration",
     "Win32_UI_Accessibility",
     "Win32_UI_HiDpi",
+    # Windows Magnification API: screen capture that keeps the glass windows visible to other capture (rf-glass mag.rs)
+    "Win32_UI_Magnification",
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",
     "Win32_UI_Shell_PropertiesSystem",

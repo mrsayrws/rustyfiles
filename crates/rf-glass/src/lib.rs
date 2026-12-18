@@ -73,6 +73,7 @@ mod geom;
 mod gpu;
 mod lens;
 mod luma;
+mod mag;
 mod rest;
 mod retry;
 mod reveal;
@@ -268,6 +269,10 @@ pub enum CaptureMode {
     Session,
     /// Desktop Duplication with `WDA_EXCLUDEFROMCAPTURE` on the windows: they are hidden from screenshots, recordings and screen sharing.
     Affinity,
+    /// The Magnification API with its own filter list, used where a capture session is not available while [`set_keep_capture_visible`]
+    /// is on: no window flag is set, so the windows stay visible to screenshots, recordings and screen sharing (single monitor only;
+    /// see `mag.rs`).
+    Magnifier,
 }
 
 static MODE: AtomicU8 = AtomicU8::new(0);
@@ -278,6 +283,7 @@ pub fn capture_mode() -> CaptureMode {
     match MODE.load(Ordering::Acquire) {
         1 => CaptureMode::Session,
         2 => CaptureMode::Affinity,
+        3 => CaptureMode::Magnifier,
         _ => CaptureMode::Off,
     }
 }
@@ -289,6 +295,7 @@ pub(crate) fn set_mode(m: CaptureMode) {
             CaptureMode::Off => 0,
             CaptureMode::Session => 1,
             CaptureMode::Affinity => 2,
+            CaptureMode::Magnifier => 3,
         },
         Ordering::Release,
     );
@@ -374,6 +381,9 @@ pub(crate) enum Cmd {
     RevealStart,
     /// Cross-process snip reveal ended: restore `WDA_EXCLUDEFROMCAPTURE`, flush DWM, and resume capture.
     RevealEnd,
+    /// [`set_keep_capture_visible`] changed: the engine moves between Desktop Duplication with the exclusion flag and the Magnification
+    /// capture (a capture session keeps the windows visible either way and is left alone).
+    KeepVisibleChanged,
 }
 
 impl Cmd {
@@ -394,6 +404,7 @@ impl Cmd {
             Cmd::ScanNow => "scan",
             Cmd::RevealStart => "reveal_start",
             Cmd::RevealEnd => "reveal_end",
+            Cmd::KeepVisibleChanged => "keep_visible",
         }
     }
 }
@@ -429,6 +440,8 @@ pub(crate) fn set_revealing(on: bool) {
 static TINT_OPACITY_OVERRIDE: Mutex<Option<f32>> = Mutex::new(None);
 /// The setting "freeze the glass while not in front" (see [`set_freeze_when_behind`]).
 static FREEZE_BEHIND: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The setting "keep the glass windows visible to screen captures and screen sharing" (see [`set_keep_capture_visible`]).
+static KEEP_CAPTURE_VISIBLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Other windows of ours (menus, flyouts, the Properties window, the preview pane's host) that asked to stay out of the screen capture.
 /// The exclusion only exists while some window has glass. With `CaptureMode::Affinity` it is applied when the first one gets it and
 /// lifted when the last one lets go, so a window that outlives the glass does not stay invisible to screenshots and screen sharing; with
@@ -646,7 +659,8 @@ pub(crate) fn fail(hwnd: isize, why: &str) {
     lumas().remove(&hwnd);
     crossproc::mark(hwnd, false);
     if present {
-        let _ = set_affinity(hwnd, false);
+        // (lifts the flag only if the window carries one: in a session or magnifier capture it never did)
+        clear_affinity(hwnd);
         lift_extras_if_idle();
     }
 }
@@ -751,7 +765,7 @@ pub fn detach(hwnd: isize) {
     // frame could be captured with the window in it and bent into the glass that is just being removed. Without a running engine
     // (or when the command cannot be sent) nothing draws, so it is lifted here.
     if !send_if_running(Cmd::Detach { hwnd }) && had {
-        let _ = set_affinity(hwnd, false);
+        clear_affinity(hwnd);
     }
     if had {
         lift_extras_if_idle();
@@ -854,6 +868,33 @@ pub fn freeze_when_behind() -> bool {
     FREEZE_BEHIND.load(Ordering::Acquire)
 }
 
+/// The setting "keep the glass windows visible to screen captures and screen sharing" (off by default, for the whole process). Where a
+/// capture session cannot be had (Windows 10, Windows 11 before 24H2, or the border-free capture permission is off), the engine
+/// otherwise uses Desktop Duplication and marks every glass window `WDA_EXCLUDEFROMCAPTURE`: the windows are then missing from every
+/// screenshot, recording and screen share (Discord, OBS, Zoom; issue 2124). With this on, the engine uses the Magnification API instead
+/// (on a single monitor: see `mag.rs`), which leaves the windows out of the glass's own picture through its filter list only, so they
+/// stay visible to everybody else's capture. Where the Magnification capture cannot be had (more than one monitor, the API fails) the
+/// engine keeps using Desktop Duplication with the flag. A capture session ([`CaptureMode::Session`]) keeps the windows visible either
+/// way and is left alone. Cheap from any thread; calling it with the value it has does nothing.
+pub fn set_keep_capture_visible(on: bool) {
+    if KEEP_CAPTURE_VISIBLE.swap(on, Ordering::AcqRel) != on {
+        send_if_running(Cmd::KeepVisibleChanged);
+    }
+}
+
+/// The value set by [`set_keep_capture_visible`].
+pub fn keep_capture_visible() -> bool {
+    KEEP_CAPTURE_VISIBLE.load(Ordering::Acquire)
+}
+
+/// Whether this PC can keep the glass windows visible to other captures by the fallback the setting uses where a capture session is
+/// not available: a single monitor and the Magnification API initializes. (`CaptureMode::Session` keeps the windows visible without it.)
+/// Read from the settings page to tell the user when turning the setting on cannot take effect on this PC. Cheap; the API is
+/// initialized at most once for the life of the process.
+pub fn capture_visible_supported() -> bool {
+    mag::supported()
+}
+
 /// The windows whose glass is not in front right now (behind or frozen), as the engine last saw them. Written by the engine, read by
 /// [`pointer_over`].
 static NOT_FRONT: Mutex<BTreeSet<isize>> = Mutex::new(BTreeSet::new());
@@ -927,6 +968,10 @@ pub fn exclude_from_capture(hwnd: isize, on: bool) {
     match capture_mode() {
         // the sessions' lists change; no window is touched
         CaptureMode::Session => {
+            send_if_running(Cmd::ExtrasChanged);
+        }
+        // the magnifier's filter list changes; no window is touched
+        CaptureMode::Magnifier => {
             send_if_running(Cmd::ExtrasChanged);
         }
         // not chosen yet: the engine reads the registry when it chooses

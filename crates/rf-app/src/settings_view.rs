@@ -3296,6 +3296,30 @@ fn hyperglass_card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
         Some(t!("Öndeki pencere değilse ve imleç üstünde durmuyorsa camın son görüntüsü kalır; arkada ne değişirse değişsin hiçbir şey yakalanmaz ya da çizilmez. Pencere öne gelince cam yeniden akar.")),
         sw("hg-freeze", p, s.hg_freeze_behind, |s, v| s.hg_freeze_behind = v),
     ));
+    // Screen capture visibility (issue 2124): on Windows 10, and wherever a capture session is not available, the glass keeps its
+    // windows out of the capture with a window flag that hides them from every screenshot, recording and screen share too. This
+    // switches the capture to the Magnification API, which leaves them out of the glass's own picture only, so Discord, OBS and
+    // Zoom see them (single monitor; off by default).
+    let visible_supported = rf_win::glass::capture_visible_supported();
+    let session = rf_win::glass::capture_mode() == rf_win::glass::CaptureMode::Session;
+    rows.push(sub(
+        p,
+        t!("Camı ekran görüntülerinde ve ekran paylaşımında görünür tut"),
+        Some(t!("Ekran görüntülerinde, kayıtlarda ve ekran paylaşımında (Discord, OBS, Zoom) cam pencereler görünsün. Windows 10'da ve ekran görüntüsü kenarlığı izni kapalıyken pencereyi gizleyen yol yerine büyüteç yolu (Magnification API) kullanılır: cam kendi görüntüsünde pencereyi yine dışarıda bırakır, diğer herkes görür. Tek monitörde çalışır ve biraz daha fazla işlemci kullanır.")),
+        sw("hg-capture-visible", p, s.hg_capture_visible, |s, v| s.hg_capture_visible = v),
+    ));
+    if s.hg_capture_visible && !visible_supported && !session {
+        rows.push(
+            div()
+                .pl(px(56.))
+                .pr_4()
+                .pb_3()
+                .text_xs()
+                .text_color(p.text_secondary)
+                .child(t!("Bu bilgisayarda büyüteç yolu kullanılamıyor (tek monitör ve Magnification API gerekir); pencereyi gizleyen yola dönülür ve cam pencereler ekran paylaşımında görünmez."))
+                .into_any_element(),
+        );
+    }
     shell(p)
         .child(card_body(p, L::Sparkles, t!("HyperGlass ayarları").into(), Some(t!("Cam görünümünü ayarlayın. Değişiklikler açık tüm pencerelerde hemen görünür.").into()), Some(reset)))
         .child(div().h(px(1.)).bg(p.divider))

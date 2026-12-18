@@ -87,7 +87,7 @@ pub fn run(excluded: &[isize], max_wait: Duration, monitor_at: (i32, i32)) -> Re
         let first_image = first_image.ok_or("no picture made with the exclusion list arrived in time (a static screen sends no frame by itself)")?;
         let (list_call, reported) = match &mon {
             Monitor::Session(s) => (s.last_set_time, s.reported_list().map(|l| l.len())),
-            Monitor::Dup(_) => (Duration::ZERO, None),
+            Monitor::Dup(_) | Monitor::Mag(_) => (Duration::ZERO, None),
         };
         let m = mon.mirror().ok_or("no mirror")?;
         let mut d = D3D11_TEXTURE2D_DESC::default();
@@ -548,7 +548,7 @@ pub fn probe_resume(pause: Duration, limit: Duration, monitor_at: (i32, i32)) ->
         }
         let arrived0 = match &mon {
             Monitor::Session(m) => m.arrived(),
-            Monitor::Dup(_) => 0,
+            Monitor::Dup(_) | Monitor::Mag(_) => 0,
         };
         ex.nudge();
         mon.pump(&gpu, 0, &ex, None, &[]).map_err(why)?; // sends the list

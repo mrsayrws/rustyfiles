@@ -1173,6 +1173,10 @@ impl Engine {
                     // The caller set the flag already; set again here because a Detach of an earlier attach of the same window may have
                     // been handled since (it lifts the flag) and this command comes after it in the queue.
                     let _ = super::set_affinity(hwnd, true);
+                } else if matches!(self.mode, CaptureMode::Session | CaptureMode::Magnifier) {
+                    // The window was attached in the instant the backend changed and still carries the flag: no capture of these modes
+                    // excludes a window that way.
+                    super::clear_affinity(hwnd);
                 }
                 let w = self.wins.entry(hwnd).or_insert_with(|| Win::new(hwnd, opts));
                 w.set_options(opts);
@@ -1244,6 +1248,7 @@ impl Engine {
             Cmd::ScanNow => self.scan_now = true,
             Cmd::RevealStart => self.begin_reveal(),
             Cmd::RevealEnd => self.end_reveal(),
+            Cmd::KeepVisibleChanged => self.keep_visible_changed(),
         }
     }
 
@@ -1779,8 +1784,121 @@ impl Engine {
                     super::clear_affinity(h);
                 }
             }
-            Err(why) => self.use_affinity(&why, false, failure),
+            Err(why) => self.fallback_from_session(&why, Some(hmon), false, failure),
         }
+    }
+
+    /// A capture session is not available or failed: keeps the glass visible through the Magnification capture when the user asked for
+    /// it ([`super::keep_capture_visible`]), else uses Desktop Duplication with the exclusion flag. A magnifier that cannot be opened
+    /// falls back to the flag as well. `hmon` is the monitor to open first, if one is known.
+    fn fallback_from_session(&mut self, why: &str, hmon: Option<isize>, fell_back: bool, failure: bool) {
+        if super::keep_capture_visible() {
+            match self.switch_to_magnifier(hmon) {
+                Ok(()) => {
+                    if fell_back {
+                        log::info!("glass: the capture session failed ({why}); using the Magnification capture instead, rustyfiles windows stay visible");
+                    }
+                    return;
+                }
+                Err(e) => {
+                    log::warn!(
+                        "glass: the Magnification capture cannot be used ({e}); falling back to Desktop Duplication, rustyfiles windows are hidden from screenshots and recordings"
+                    );
+                    self.use_affinity(&format!("{why}; the Magnification capture is unavailable: {e}"), fell_back, failure);
+                    return;
+                }
+            }
+        }
+        self.use_affinity(why, fell_back, failure);
+    }
+
+    /// The monitor a backend switch should open first: the one an active glass is on (the first capture of a switch is for the glass the
+    /// user sees), else the first monitor that has a capture.
+    fn monitor_hint(&self) -> Option<isize> {
+        self.wins
+            .values()
+            .filter(|w| w.active())
+            .find_map(|w| w.geo.map(|g| g.hmon))
+            .or_else(|| self.mons.keys().next().copied())
+    }
+
+    /// [`super::set_keep_capture_visible`] changed: moves between Desktop Duplication with `WDA_EXCLUDEFROMCAPTURE` and the
+    /// Magnification capture where a session is not in use. A session keeps the windows visible either way and is left alone.
+    fn keep_visible_changed(&mut self) {
+        if super::keep_capture_visible() {
+            if self.mode == CaptureMode::Affinity
+                && let Err(why) = self.switch_to_magnifier(self.monitor_hint())
+            {
+                log::warn!(
+                    "glass: the Magnification capture cannot be used ({why}); the glass windows stay hidden from screenshots and screen sharing"
+                );
+            }
+        } else if self.mode == CaptureMode::Magnifier {
+            self.switch_to_affinity();
+        }
+    }
+
+    /// Switches the whole engine to the Magnification capture: the exclusion flag comes off every window BEFORE the first magnified
+    /// frame is taken, the duplications or sessions are closed, and `hmon` (the monitor a first capture is wanted for) is opened now.
+    /// `Err` leaves the engine as it was.
+    fn switch_to_magnifier(&mut self, hmon: Option<isize>) -> Result<(), String> {
+        let opened = match hmon {
+            Some(h) => {
+                let Some(gfx) = self.gfx.as_ref() else { return Err("the graphics device is not open".into()) };
+                Some(unsafe { Monitor::open_mag(&gfx.r.g, h)? })
+            }
+            None => None,
+        };
+        self.mons.clear();
+        if let (Some(h), Some(m)) = (hmon, opened) {
+            self.mons.insert(h, m);
+        }
+        self.session_retry = None;
+        self.reveal_until = None;
+        super::set_revealing(false);
+        self.reveal = None;
+        self.mode = CaptureMode::Magnifier;
+        set_mode(CaptureMode::Magnifier);
+        // The registry is read AFTER the mode is published (as for a session): a popup that registered later sees `Magnifier` and sends
+        // `ExtrasChanged`.
+        self.excl.set_extras(super::extras_snapshot());
+        // no window carries the exclusion flag any more: every window stays visible to screenshots, recordings and screen sharing
+        let mut all: Vec<isize> = self.wins.keys().copied().collect();
+        all.extend(self.excl.extras().iter().copied());
+        for h in all {
+            super::clear_affinity(h);
+        }
+        for w in self.wins.values_mut() {
+            w.restale();
+        }
+        log::info!("glass: screen capture through the Magnification API; rustyfiles windows stay visible to screenshots, recordings and screen sharing");
+        Ok(())
+    }
+
+    /// Switches from the Magnification capture back to Desktop Duplication with `WDA_EXCLUDEFROMCAPTURE` (the setting was turned off):
+    /// the magnifier windows are closed, the flag goes on every window before the next capture, and the snip reveal watcher starts.
+    fn switch_to_affinity(&mut self) {
+        self.mons.clear();
+        self.mode = CaptureMode::Affinity;
+        set_mode(CaptureMode::Affinity);
+        self.session_retry = None;
+        self.reveal_until = None;
+        super::set_revealing(false);
+        self.reveal = None;
+        let keys: Vec<isize> = self.wins.keys().copied().collect();
+        for k in keys {
+            if let Err(e) = super::set_affinity(k, true) {
+                self.fail_window(k, &format!("the window cannot be excluded from screen capture: {e}"));
+            }
+        }
+        for h in super::extras_snapshot() {
+            let _ = super::set_affinity(h, true);
+        }
+        self.reveal = AffinityReveal::start();
+        for w in self.wins.values_mut() {
+            w.restale();
+        }
+        log::info!("glass: screen capture through Desktop Duplication again; rustyfiles windows are hidden from screenshots and recordings");
     }
 
     /// Desktop Duplication with the display-affinity exclusion from now on: the flag goes on every window of ours that must stay out of the
@@ -1857,6 +1975,20 @@ impl Engine {
     /// Opens the capture of a monitor with the backend that was chosen. A session that cannot be made switches everything to Desktop
     /// Duplication; a monitor Desktop Duplication cannot use makes its windows fail.
     fn open_monitor(&mut self, hmon: isize) {
+        if self.mode == CaptureMode::Magnifier {
+            let Some(gfx) = self.gfx.as_ref() else { return };
+            match unsafe { Monitor::open_mag(&gfx.r.g, hmon) } {
+                Ok(m) => {
+                    self.mons.insert(hmon, m);
+                }
+                Err(why) => {
+                    // (more than one monitor appeared, or the API failed: hide the windows again as Desktop Duplication does)
+                    log::warn!("glass: the Magnification capture of monitor {hmon:#x} could not be opened ({why}); falling back to Desktop Duplication");
+                    self.use_affinity(&why, false, false);
+                }
+            }
+            return;
+        }
         if self.mode == CaptureMode::Session {
             let power = self.power;
             let opened = self.gfx.as_ref().map(|gfx| unsafe { Monitor::open_session(&gfx.r.g, hmon, power) });
@@ -1873,7 +2005,7 @@ impl Engine {
                     log::info!("glass: the capture session of monitor {hmon:#x} could not be opened again ({why}); trying again shortly");
                     return;
                 }
-                Some(Err(why)) => self.use_affinity(&why, true, true),
+                Some(Err(why)) => self.fallback_from_session(&why, Some(hmon), true, true),
                 None => return,
             }
         }
@@ -1927,11 +2059,11 @@ impl Engine {
         if self.mode == CaptureMode::Affinity && self.session_retry.is_some() {
             self.try_session_again(now);
         }
-        if self.mode == CaptureMode::Session {
+        if matches!(self.mode, CaptureMode::Session | CaptureMode::Magnifier) {
             self.scan_foreign(now);
         }
         let Some(gfx) = self.gfx.as_ref() else { return false };
-        if self.mode == CaptureMode::Session {
+        if matches!(self.mode, CaptureMode::Session | CaptureMode::Magnifier) {
             // menus and flyouts show without telling the engine
             self.excl.poll_extras(wgc::probe_window);
             self.excl.settle(now, wgc::is_window);
@@ -1986,8 +2118,14 @@ impl Engine {
                 }
                 MonError::Monitor(why) => self.fail_on_monitor(hmon, &why),
                 MonError::Backend(why) => {
-                    // the windows are not failed: Desktop Duplication takes over for all of them (opened on the next turn)
-                    self.use_affinity(&why, true, true);
+                    // the windows are not failed: Desktop Duplication takes over for all of them (opened on the next turn). A session
+                    // that failed gives way to the Magnification capture first when the setting asks for the windows to stay visible.
+                    if self.mode == CaptureMode::Magnifier {
+                        log::warn!("glass: the Magnification capture failed ({why}); falling back to Desktop Duplication");
+                        self.use_affinity(&why, false, false);
+                    } else {
+                        self.fallback_from_session(&why, Some(hmon), true, true);
+                    }
                     return waited;
                 }
             }
@@ -2108,7 +2246,8 @@ impl Engine {
         if self.mode == CaptureMode::Session
             && let Some(why) = self.access_tick(now, wgc::access)
         {
-            self.use_affinity(&format!("the permission was withdrawn: {why}"), true, false);
+            let hint = self.monitor_hint();
+            self.fallback_from_session(&format!("the permission was withdrawn: {why}"), hint, true, false);
         }
     }
 

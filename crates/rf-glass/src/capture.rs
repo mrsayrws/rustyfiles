@@ -113,7 +113,7 @@ pub(super) fn dup_frame_rotation(tex_w: u32, tex_h: u32, mode_w: u32, mode_h: u3
 /// Whether the desktop that takes the user's input is the normal one. On the lock screen, the Ctrl+Alt+Del screen and a UAC prompt it is
 /// Winlogon's: a process of the user cannot open it, and Desktop Duplication answers ACCESS_LOST or E_ACCESSDENIED for as long as it
 /// stays. That is a pause, not a failure: a PC that was locked for a minute must come back with its glass.
-fn input_desktop_is_ours() -> bool {
+pub(super) fn input_desktop_is_ours() -> bool {
     unsafe {
         let Ok(desk) = OpenInputDesktop(DESKTOP_CONTROL_FLAGS(0), false, DESKTOP_READOBJECTS) else { return false };
         let mut name = [0u16; 64];
@@ -195,8 +195,8 @@ pub(super) enum MonError {
     Device(String),
     /// This monitor cannot be used (wrong adapter, rotated, odd format) or stayed broken too long: the windows on it fail.
     Monitor(String),
-    /// The capture session backend cannot go on (a call failed, the item closed, access was withdrawn): the engine switches to Desktop
-    /// Duplication for all windows instead of failing them.
+    /// The capture session or the Magnification capture cannot go on (a call failed, the item closed, access was withdrawn): the engine
+    /// switches to Desktop Duplication for all windows instead of failing them.
     Backend(String),
 }
 
@@ -264,6 +264,7 @@ pub(super) enum Pumped {
 pub(super) enum Monitor {
     Dup(DupMonitor),
     Session(Box<SessionMonitor>),
+    Mag(super::mag::MagMonitor),
 }
 
 impl Monitor {
@@ -287,11 +288,17 @@ impl Monitor {
         SessionMonitor::open(g, hmon, power).map(|s| Monitor::Session(Box::new(s)))
     }
 
+    /// A Magnification API monitor: the fallback that keeps the glass visible to other captures where a session cannot be had.
+    pub(super) unsafe fn open_mag(g: &Gpu, hmon: isize) -> Result<Monitor, String> {
+        super::mag::MagMonitor::open(g, hmon).map(Monitor::Mag)
+    }
+
     /// The monitor in desktop coordinates.
     pub(super) fn rect(&self) -> RECT {
         match self {
             Monitor::Dup(m) => m.rect,
             Monitor::Session(m) => m.rect,
+            Monitor::Mag(m) => m.rect,
         }
     }
 
@@ -299,6 +306,7 @@ impl Monitor {
         match self {
             Monitor::Dup(m) => m.mirror.as_ref(),
             Monitor::Session(m) => m.mirror.as_ref(),
+            Monitor::Mag(m) => m.mirror.as_ref(),
         }
     }
 
@@ -308,6 +316,7 @@ impl Monitor {
         match self {
             Monitor::Dup(m) => m.has_image,
             Monitor::Session(m) => m.ready(),
+            Monitor::Mag(m) => m.has_image,
         }
     }
 
@@ -328,6 +337,7 @@ impl Monitor {
         match self {
             Monitor::Dup(m) => m.pump(g, timeout_ms),
             Monitor::Session(m) => m.pump(g, timeout_ms, ex, cmds, also),
+            Monitor::Mag(m) => m.pump(g, timeout_ms, ex, cmds, also),
         }
     }
 
@@ -343,6 +353,7 @@ impl Monitor {
                 m.has_image = false;
                 m.retry_at = Instant::now();
             }
+            Monitor::Mag(m) => m.resume(),
         }
     }
 
@@ -359,22 +370,27 @@ impl Monitor {
         match self {
             Monitor::Session(m) => m.set_pace(pace, power),
             Monitor::Dup(m) => m.set_pace(pace),
+            Monitor::Mag(m) => m.set_pace(pace),
         }
     }
 
-    /// For Desktop Duplication: how much longer the next frame is left alone, so a loop that has nothing else to do waits exactly that.
+    /// For Desktop Duplication and the Magnification capture: how much longer the next frame is left alone, so a loop that has
+    /// nothing else to do waits exactly that.
     pub(super) fn throttled_for(&self) -> Option<Duration> {
         match self {
             Monitor::Dup(m) => m.throttled_for(Instant::now()),
             Monitor::Session(_) => None,
+            Monitor::Mag(m) => m.throttled_for(Instant::now()),
         }
     }
 
-    /// The channel a frame of a session monitor wakes; `None` for Desktop Duplication, whose wait cannot be shared.
+    /// The channel a frame of a session monitor wakes; `None` for Desktop Duplication and the Magnification capture, whose waits
+    /// cannot be shared.
     pub(super) fn wake(&self) -> Option<&Receiver<()>> {
         match self {
             Monitor::Dup(_) => None,
             Monitor::Session(m) => Some(m.wake()),
+            Monitor::Mag(_) => None,
         }
     }
 }
