@@ -21115,5 +21115,131 @@
   "key": "Bu bilgisayarda büyüteç yolu kullanılamıyor (tek monitör ve Magnification API gerekir); pencereyi gizleyen yola dönülür ve cam pencereler ekran paylaşımında görünmez.",
   "tr": "Bu bilgisayarda büyüteç yolu kullanılamıyor (tek monitör ve Magnification API gerekir); pencereyi gizleyen yola dönülür ve cam pencereler ekran paylaşımında görünmez.",
   "en": "The magnifier route is not available on this PC (it needs a single monitor and the Magnification API); the route that hides the window is used and the glass windows do not show in screen sharing."
+ },
+ {
+  "id": "dc071c9e",
+  "key": "Dock'un yazı rengi",
+  "tr": "Dock'un yazı rengi",
+  "en": "The Dock's text color"
+ },
+ {
+  "id": "b295bf88",
+  "key": "Pencere başlıkları, saat ve adlar bu renkte, tam opak yazılır. Varsayılan: Dock'un kendi rengi.",
+  "tr": "Pencere başlıkları, saat ve adlar bu renkte, tam opak yazılır. Varsayılan: Dock'un kendi rengi.",
+  "en": "Window titles, the clock and names are written in this color, fully opaque. Default: the Dock's own color."
+ },
+ {
+  "id": "d6109ca7",
+  "key": "Klasör zaten bir sekmede açıksa yenisini açmak yerine o sekmeye geç",
+  "tr": "Klasör zaten bir sekmede açıksa yenisini açmak yerine o sekmeye geç",
+  "en": "Switch to the tab that already shows a folder instead of opening another"
+ },
+ {
+  "id": "ca43d20f",
+  "key": "Total Commander tuşları önce sorsun (F5, F6, F8)",
+  "tr": "Total Commander tuşları önce sorsun (F5, F6, F8)",
+  "en": "Total Commander keys ask first (F5, F6, F8)"
+ },
+ {
+  "id": "4c6dd00d",
+  "key": "F5 kopyalamadan, F6 taşımadan ve F8 silmeden önce öğelerin listesini gösteren bir soru açılır; kopyalama ve taşımada hedef klasör düzenlenebilir. Tamam (Enter) yapar, İptal (Esc) yapmaz. Total Commander tuşları açıkken çalışır.",
+  "tr": "F5 kopyalamadan, F6 taşımadan ve F8 silmeden önce öğelerin listesini gösteren bir soru açılır; kopyalama ve taşımada hedef klasör düzenlenebilir. Tamam (Enter) yapar, İptal (Esc) yapmaz. Total Commander tuşları açıkken çalışır.",
+  "en": "Before F5 copies, F6 moves or F8 deletes, a question lists the items; for a copy or a move the target folder can be edited. OK (Enter) does it, Cancel (Esc) does not. Works while the Total Commander keys are on."
+ },
+ {
+  "id": "c8d46e05",
+  "key": "Hedef klasör",
+  "tr": "Hedef klasör",
+  "en": "Target folder"
+ },
+ {
+  "id": "3f43f91e",
+  "key": "{items} şuraya kopyalansın:",
+  "tr": "{items} şuraya kopyalansın:",
+  "en": "Copy {items} to:"
+ },
+ {
+  "id": "3eb83cd7",
+  "key": "{items} şuraya taşınsın:",
+  "tr": "{items} şuraya taşınsın:",
+  "en": "Move {items} to:"
+ },
+ {
+  "id": "13722b01",
+  "key": "Hedef klasörü yazın.",
+  "tr": "Hedef klasörü yazın.",
+  "en": "Type the target folder."
+ },
+ {
+  "id": "382835f0",
+  "key": "{items} geri alınamayacak şekilde silinsin mi?",
+  "tr": "{items} geri alınamayacak şekilde silinsin mi?",
+  "en": "Delete {items} for good? This cannot be undone."
+ },
+ {
+  "id": "f9cd8d6b",
+  "key": "{items} geri dönüşüm kutusuna taşınsın mı?",
+  "tr": "{items} geri dönüşüm kutusuna taşınsın mı?",
+  "en": "Move {items} to the Recycle Bin?"
+ },
+ {
+  "id": "330df368",
+  "key": "rustyfiles'ı yeniden başlatmak açık pencereyi öne getirsin",
+  "tr": "rustyfiles'ı yeniden başlatmak açık pencereyi öne getirsin",
+  "en": "Starting rustyfiles again brings the open window forward"
+ },
+ {
+  "id": "54a6dd92",
+  "key": "Başlat menüsünden, bir kısayoldan ya da rustyfiles.exe ile klasör vermeden yeniden açınca, açık pencere (küçültülmüşse geri yüklenerek) öne gelir ve yeni sekme eklenmez. Yeni pencere Ctrl+N ile ya da menüden açılır.",
+  "tr": "Başlat menüsünden, bir kısayoldan ya da rustyfiles.exe ile klasör vermeden yeniden açınca, açık pencere (küçültülmüşse geri yüklenerek) öne gelir ve yeni sekme eklenmez. Yeni pencere Ctrl+N ile ya da menüden açılır.",
+  "en": "Starting rustyfiles again with no folder (the Start menu, a shortcut, rustyfiles.exe) brings the open window to the front, restored if it was minimised, and adds no tab. A new window comes from Ctrl+N or the menu."
+ },
+ {
+  "id": "f7a4b08e",
+  "key": "Pencere başlıklarının yazı boyutu",
+  "tr": "Pencere başlıklarının yazı boyutu",
+  "en": "Size of the window titles"
+ },
+ {
+  "id": "da7091cb",
+  "key": "Tek çubuktaki pencere başlıklarının yazı boyutu. Düğme aynı genişlikte kalır; büyük yazıda başlığın daha azı görünür.",
+  "tr": "Tek çubuktaki pencere başlıklarının yazı boyutu. Düğme aynı genişlikte kalır; büyük yazıda başlığın daha azı görünür.",
+  "en": "The text size of the window titles in the One bar. The button keeps its width, so a larger title shows fewer letters."
+ },
+ {
+  "id": "fdc8dd65",
+  "key": "Sabit uygulamalar yalnızca ana ekranda",
+  "tr": "Sabit uygulamalar yalnızca ana ekranda",
+  "en": "Pinned apps on the main screen only"
+ },
+ {
+  "id": "7f11c584",
+  "key": "Her ekranda bir Dock varken sabitlenmiş ama o ekranda çalışmayan uygulamalar yalnızca ana ekranın Dock'unda durur; diğer ekranlardaki Dock'lar yalnızca çalışan uygulamaları gösterir.",
+  "tr": "Her ekranda bir Dock varken sabitlenmiş ama o ekranda çalışmayan uygulamalar yalnızca ana ekranın Dock'unda durur; diğer ekranlardaki Dock'lar yalnızca çalışan uygulamaları gösterir.",
+  "en": "With a Dock on every monitor, pinned apps that aren't running there stay on the main screen's Dock; other monitors' Docks show only running apps."
+ },
+ {
+  "id": "21a0344b",
+  "key": "Saatin altında tarihi gösterme",
+  "tr": "Saatin altında tarihi gösterme",
+  "en": "Leave the date out of the clock"
+ },
+ {
+  "id": "10c4d429",
+  "key": "Dock'un saati tek satırdır, yalnızca saat. Tarih, saatin üzerine gelince ve takvimde görünür.",
+  "tr": "Dock'un saati tek satırdır, yalnızca saat. Tarih, saatin üzerine gelince ve takvimde görünür.",
+  "en": "The Dock's clock is one line, the time alone. The date shows when you point at the clock, and in the calendar."
+ },
+ {
+  "id": "6bc5ae9f",
+  "key": "Kısayol oklarını gizle",
+  "tr": "Kısayol oklarını gizle",
+  "en": "Hide shortcut arrows"
+ },
+ {
+  "id": "b0aaa508",
+  "key": "Kısayolların simgesinin köşesindeki küçük ok, klasörlerde ve masaüstünde çizilmez",
+  "tr": "Kısayolların simgesinin köşesindeki küçük ok, klasörlerde ve masaüstünde çizilmez",
+  "en": "The small arrow in the corner of a shortcut's icon is not drawn, in folders and on the desktop"
  }
 ]

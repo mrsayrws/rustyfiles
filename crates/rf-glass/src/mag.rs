@@ -11,15 +11,16 @@
 //!
 //! HOW. A hidden layered host window owns a `"Magnifier"` child window the size of the monitor. `MagSetWindowSource` takes the whole
 //! monitor and invokes the image scaling callback synchronously on this thread (the engine thread) with the desktop as BGRA, the
-//! windows of [`Exclusion`] left out. The bytes are copied into a buffer of ours, compared with the picture last uploaded and uploaded
-//! into the monitor's mirror texture (`UpdateSubresource`), which is what the glass reads. No message pump is needed for the hidden
-//! windows: frames come from the `MagSetWindowSource` call itself.
+//! windows of [`Exclusion`] left out. The pixels begin `offset` bytes into the callback's buffer and the buffer holds `cbSize` bytes
+//! (the image size, `stride * height`); the bytes inside that range are copied into a buffer of ours, compared with the picture last
+//! uploaded and uploaded into the monitor's mirror texture (`UpdateSubresource`), which is what the glass reads. No message pump is
+//! needed for the hidden windows: frames come from the `MagSetWindowSource` call itself.
 //!
-//! COST AND LIMITS. It is a deprecated CPU path: a full 1920x1080 frame measured about 45 to 70 ms on the reference Windows 10 VM (13 ms
-//! for 300x300), where Desktop Duplication takes a few milliseconds. The engine therefore caps it at 30 frames a second in front and 20
-//! behind, and it is off unless the user turns the setting on. WebRTC notes the API "crashes sometimes" with more than one monitor: it is
-//! only used when the system reports a single monitor (`SM_CMONITORS == 1`), and the engine switches back to Desktop Duplication when
-//! another monitor appears.
+//! COST AND LIMITS. It is a deprecated CPU path: a full 1920x1080 frame measured about 30 to 45 ms on the test machine (Windows 10 22H2,
+//! four cores; 20 captures averaged 39 ms), where Desktop Duplication takes a few milliseconds. The engine therefore caps it at 30
+//! frames a second in front and 20 behind, and it is off unless the user turns the setting on. WebRTC notes the API "crashes sometimes"
+//! with more than one monitor: it is only used when the system reports a single monitor (`SM_CMONITORS == 1`), and the engine switches
+//! back to Desktop Duplication when another monitor appears.
 
 use std::cell::Cell;
 use std::ffi::c_void;
@@ -47,8 +48,8 @@ use super::wgc::Exclusion;
 use super::Cmd;
 
 /// The least time between the starts of two captures with the Magnification API: at most 30 a second. A capture of a full 1920x1080
-/// desktop takes longer than this on the reference machine (see the module docs); the gap keeps a faster machine from spending a whole
-/// core on back to back captures while the glass is in front.
+/// desktop takes longer than this on the test machine (see the module docs); the gap keeps a faster machine from spending a whole core
+/// on back to back captures while the glass is in front.
 const MIN_GAP: Duration = Duration::from_millis(33);
 const BROKEN_FIRST: Duration = Duration::from_millis(100);
 const BROKEN_MAX: Duration = Duration::from_secs(1);
@@ -56,7 +57,7 @@ const BROKEN_MAX: Duration = Duration::from_secs(1);
 const BROKEN_LIMIT: Duration = Duration::from_secs(10);
 
 /// The format the scaling callback delivers: 32 bits per pixel, memory order B, G, R, A (`GUID_WICPixelFormat32bppRGBA` in the Windows
-/// Imaging Component, which is what the Magnification API passes; checked on the reference machine: a red window reads 00 00 FF FF).
+/// Imaging Component, which is what the Magnification API passes; checked on the test machine: a red window reads 00 00 FF FF).
 const FORMAT: GUID = GUID::from_values(0xF5C7AD2D, 0x6A8D, 0x43DD, [0xA7, 0xA8, 0xA2, 0x99, 0x35, 0x26, 0x1A, 0xE9]);
 
 /// Whether the system has a single monitor, which the Magnification capture is limited to.
@@ -122,13 +123,42 @@ impl Sink {
                 hdr.width, hdr.height, hdr.stride, self.w, self.h
             ));
         }
-        // (the source buffer has a small header before the pixels: offset was 32 on the reference machine)
-        if hdr.offset > 1 << 20 {
-            return Err(format!("the magnifier delivered an odd data offset ({})", hdr.offset));
-        }
+        // The callback's buffer `data` holds `cbSize` bytes and the pixels start `offset` bytes into it (32 on the test machine). The
+        // buffer is not always mapped past `cbSize` (reading past it crashed the glass host when the allocation ended on a page
+        // boundary), so nothing past it is ever read. `cbSize` is the image size (`stride * height`), so with an offset the last
+        // `offset` bytes of the frame fall outside it; those pixels (8 of a 1920 wide last row) repeat the last pixel read instead.
         let bytes = self.w as usize * self.h as usize * 4;
+        let off = hdr.offset as usize;
+        let cb = hdr.cbSize;
+        if off >= cb || (cb - off) > (1 << 30) {
+            return Err(format!("the magnifier delivered an odd data window (offset {off}, size {cb})"));
+        }
+        let have = (cb - off).min(bytes);
         self.buf.resize(bytes, 0);
-        std::ptr::copy_nonoverlapping((data as *const u8).add(hdr.offset as usize), self.buf.as_mut_ptr(), bytes);
+        let dst = self.buf.as_mut_ptr();
+        std::ptr::copy_nonoverlapping((data as *const u8).add(off), dst, have);
+        if have < bytes {
+            let pixels = have / 4;
+            let last = if pixels > 0 {
+                let at = (pixels - 1) * 4;
+                [*dst.add(at), *dst.add(at + 1), *dst.add(at + 2), *dst.add(at + 3)]
+            } else {
+                [0, 0, 0, 0]
+            };
+            let mut i = have;
+            while i % 4 != 0 && i < bytes {
+                *dst.add(i) = 0;
+                i += 1;
+            }
+            while i + 4 <= bytes {
+                std::ptr::copy_nonoverlapping(last.as_ptr(), dst.add(i), 4);
+                i += 4;
+            }
+            while i < bytes {
+                *dst.add(i) = 0;
+                i += 1;
+            }
+        }
         self.got = true;
         Ok(())
     }

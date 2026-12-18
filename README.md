@@ -14,6 +14,14 @@
   <a href="README.tr.md">Türkçe</a>
 </p>
 
+<p align="center">
+  <b>rustyfiles — fork (<a href="https://github.com/mrsayrws/rustyfiles">mrsayrws</a>):</b> Arabic interface with
+  RTL layout, and a switch that keeps HyperGlass windows visible in Discord, OBS, Zoom and screenshots on
+  Windows 10 (issue <a href="https://github.com/gelenmedya/rustyfiles/issues/2124">#2124</a>).
+  Features, build steps, install script, verification and the upstream report are in
+  <a href="https://github.com/mrsayrws/rustyfiles/blob/main/FORK.md">FORK.md</a>.
+</p>
+
 <img alt="rustyfiles: a file manager for Windows and macOS that never freezes. Written in Rust. Drawn as a rustyfiles window on a folder of 100,000 files, opened in 105 ms" src="docs/readme/cover.png" width="100%">
 
 <p align="center">
