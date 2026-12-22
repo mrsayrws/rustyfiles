@@ -3530,5 +3530,12 @@ pub const EN: &[(&str, &str)] = &[
     ("Camı ekran görüntülerinde ve ekran paylaşımında görünür tut", "Keep the glass visible in screenshots and screen sharing"),
     ("Ekran görüntülerinde, kayıtlarda ve ekran paylaşımında (Discord, OBS, Zoom) cam pencereler görünsün. Windows 10'da ve ekran görüntüsü kenarlığı izni kapalıyken pencereyi gizleyen yol yerine büyüteç yolu (Magnification API) kullanılır: cam kendi görüntüsünde pencereyi yine dışarıda bırakır, diğer herkes görür. Tek monitörde çalışır ve biraz daha fazla işlemci kullanır.", "Keep the glass windows visible in screenshots, recordings and screen sharing (Discord, OBS, Zoom). On Windows 10 and while the border-free screen capture permission is off, the Magnification API is used instead of the route that hides the window: the glass still leaves the window out of its own picture, everybody else sees it. Works on a single monitor and uses a little more CPU."),
     ("Bu bilgisayarda büyüteç yolu kullanılamıyor (tek monitör ve Magnification API gerekir); pencereyi gizleyen yola dönülür ve cam pencereler ekran paylaşımında görünmez.", "The magnifier route is not available on this PC (it needs a single monitor and the Magnification API); the route that hides the window is used and the glass windows do not show in screen sharing."),
+    // Fork uninstall (Settings -> About, crates/rf-app/src/fork_uninstall.rs)
+    ("Fork'u kaldır ve önceki sürüme dön", "Uninstall the fork and restore the previous version"),
+    ("Bu kopyadaki fork dosyalarını kaldırır; fork kurulmadan önceki rustyfiles sürümünü, başlatıcıyı, yönetici yardımcısını ve ayarları geri yükler. Fork öncesine ait bir yedek yoksa uygulamayı tamamen kaldırır.", "Removes the fork files from this copy and restores the rustyfiles version, launcher, administrator helper and settings from before the fork. When there is no pre-fork backup, it removes the app completely."),
+    ("Fork'u kaldır...", "Uninstall fork..."),
+    ("Fork'u kaldır", "Uninstall the fork"),
+    ("rustyfiles kapatılacak; fork kurulmadan önceki dosyalar, başlatıcı, yönetici yardımcısı ve ayarlar geri yüklenecek, ardından uygulama yeniden açılacak. Yönetici yardımcısı geri yüklenirken Windows izin sorabilir. Devam edilsin mi?", "rustyfiles will close; the files, launcher, administrator helper and settings from before the fork will be restored, then the app will open again. Windows may ask for permission while the administrator helper is restored. Continue?"),
+    ("Kaldırma başlatılamadı", "The uninstall could not be started"),
 ];
 

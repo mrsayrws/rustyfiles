@@ -21241,5 +21241,41 @@
   "key": "Kısayolların simgesinin köşesindeki küçük ok, klasörlerde ve masaüstünde çizilmez",
   "tr": "Kısayolların simgesinin köşesindeki küçük ok, klasörlerde ve masaüstünde çizilmez",
   "en": "The small arrow in the corner of a shortcut's icon is not drawn, in folders and on the desktop"
+ },
+ {
+  "id": "7d83dc14",
+  "key": "Fork'u kaldır ve önceki sürüme dön",
+  "tr": "Fork'u kaldır ve önceki sürüme dön",
+  "en": "Uninstall the fork and restore the previous version"
+ },
+ {
+  "id": "5ec34967",
+  "key": "Bu kopyadaki fork dosyalarını kaldırır; fork kurulmadan önceki rustyfiles sürümünü, başlatıcıyı, yönetici yardımcısını ve ayarları geri yükler. Fork öncesine ait bir yedek yoksa uygulamayı tamamen kaldırır.",
+  "tr": "Bu kopyadaki fork dosyalarını kaldırır; fork kurulmadan önceki rustyfiles sürümünü, başlatıcıyı, yönetici yardımcısını ve ayarları geri yükler. Fork öncesine ait bir yedek yoksa uygulamayı tamamen kaldırır.",
+  "en": "Removes the fork files from this copy and restores the rustyfiles version, launcher, administrator helper and settings from before the fork. When there is no pre-fork backup, it removes the app completely."
+ },
+ {
+  "id": "40e9a314",
+  "key": "Fork'u kaldır...",
+  "tr": "Fork'u kaldır...",
+  "en": "Uninstall fork..."
+ },
+ {
+  "id": "76f3a5d6",
+  "key": "Fork'u kaldır",
+  "tr": "Fork'u kaldır",
+  "en": "Uninstall the fork"
+ },
+ {
+  "id": "b74cf4fb",
+  "key": "rustyfiles kapatılacak; fork kurulmadan önceki dosyalar, başlatıcı, yönetici yardımcısı ve ayarlar geri yüklenecek, ardından uygulama yeniden açılacak. Yönetici yardımcısı geri yüklenirken Windows izin sorabilir. Devam edilsin mi?",
+  "tr": "rustyfiles kapatılacak; fork kurulmadan önceki dosyalar, başlatıcı, yönetici yardımcısı ve ayarlar geri yüklenecek, ardından uygulama yeniden açılacak. Yönetici yardımcısı geri yüklenirken Windows izin sorabilir. Devam edilsin mi?",
+  "en": "rustyfiles will close; the files, launcher, administrator helper and settings from before the fork will be restored, then the app will open again. Windows may ask for permission while the administrator helper is restored. Continue?"
+ },
+ {
+  "id": "26fed561",
+  "key": "Kaldırma başlatılamadı",
+  "tr": "Kaldırma başlatılamadı",
+  "en": "The uninstall could not be started"
  }
 ]

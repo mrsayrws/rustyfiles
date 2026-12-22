@@ -1,19 +1,28 @@
 # rustyfiles fork — Arabic UI, RTL, and HyperGlass visible in screen sharing
 
 This is the **mrsayrws fork** of [gelenmedya/rustyfiles](https://github.com/gelenmedya/rustyfiles), based on
-upstream `main` at commit `1fea885b` (after the `v1.3.0` release). It adds two things on top of upstream:
+upstream `main` at commit `1fea885b` (after the `v1.3.0` release). It adds these things on top of upstream:
 
 1. **Arabic localization (`ar`) with RTL layout** — available in the language list as **العربية**.
 2. **A visibility setting for HyperGlass in screen sharing** (`hg_capture_visible`, issue
    [#2124](https://github.com/gelenmedya/rustyfiles/issues/2124)) — fixes the Dock and glass windows being
    invisible in Discord screen shares, OBS, Zoom and screenshots on Windows 10. It is a switch in
-   **Settings → Appearance → HyperGlass settings** and can be turned on and off live.
+   **Settings → Appearance → HyperGlass settings** and can be turned on and off live. Since
+   `v1.3.1-fork.2` the Magnification capture also accepts `GUID_WICPixelFormat32bppBGR`, the format Windows
+   started delivering after an Explorer restart (which had made the glass fall back to Desktop Duplication
+   and disappear from screen shares — together with the Settings window — again).
+3. **A real installer and an in-app uninstaller** (`v1.3.1-fork.2`) — `rustyfiles-fork-Setup.exe`
+   installs or upgrades the fork with Velopack's own Setup, keeps the exact pre-fork state as a baseline
+   outside the install folder, keeps the app's data in the install folder (`index`, caches, dialog copy,
+   logs), and adds **Settings → About → Uninstall the fork** to put the machine back exactly as
+   it was before the fork.
 
 The earlier **Welpeper Live desktop fix** ([PR #3349](https://github.com/gelenmedya/rustyfiles/pull/3349),
 issue [#3348](https://github.com/gelenmedya/rustyfiles/issues/3348)) was merged upstream and is part of the
 upstream base of this fork; no fork-only patch for it is needed any more.
 
-Fork release: [v1.3.0-fork.1](https://github.com/mrsayrws/rustyfiles/releases/tag/v1.3.0-fork.1)  
+Fork releases: [v1.3.1-fork.2](https://github.com/mrsayrws/rustyfiles/releases/tag/v1.3.1-fork.2) (latest, with the installer) ·
+[v1.3.0-fork.1](https://github.com/mrsayrws/rustyfiles/releases/tag/v1.3.0-fork.1)  
 Fork repository: [mrsayrws/rustyfiles](https://github.com/mrsayrws/rustyfiles)  
 Upstream report / update: comment on issue [#2124](https://github.com/gelenmedya/rustyfiles/issues/2124);
 Discord: **`sayrw`**
@@ -67,11 +76,17 @@ Add a new backend, `CaptureMode::Magnifier`, built on the Windows Magnification 
   reusable buffer, compares it with the previous frame and uploads changed frames to the monitor mirror texture.
   (Copying a full `w * h * 4` from `data + offset` over-read the callback buffer and crashed the glass host;
   the fix copies at most `cbSize - offset` bytes and repeats the last pixel for the tail.)
+  The API does not promise one pixel format: after an Explorer restart on 2026-12-20 the callback delivered
+  `GUID_WICPixelFormat32bppBGR` (`6FDDC324-4E03-4BFE-B185-3D77768DC90E`, the same B, G, R byte order). The
+  first build rejected it, retried, and fell back to Desktop Duplication with the exclusion flag, so
+  HyperGlass and the Windows Settings window disappeared from screen shares again. `mag.rs` now accepts
+  `32bppRGBA`, `32bppBGR` and `32bppBGRA` (`pixel_format_ok`) and has a unit test for them; the 2026-12-22
+  build logs the Magnification API route again on the same machine.
 - `MagSetWindowSource` takes the picture; `MagSetWindowFilterList(MW_FILTERMODE_EXCLUDE)` excludes rustyfiles'
   own windows **from the glass's own picture only**. The real glass windows keep `WDA_NONE`, so other apps'
   captures — Discord, OBS, Zoom, browser screen shares, Snipping Tool — see them normally.
 - The setting `hg_capture_visible` (in `settings.toml`, off by default in the code for an upstream-safe
-  default) enables the route. The fork installer turns it on unless `-NoCaptureVisible` is passed.
+  default) enables the route. The fork installers turn it on unless `-NoCaptureVisible` is passed.
 - It is exposed in **Settings → Appearance → HyperGlass settings** as *"Keep the glass visible in
   screenshots and screen sharing"* (Arabic: *«أبقِ زجاج النوافذ ظاهرًا في لقطات الشاشة ومشاركة الشاشة»*)
   with an explanation and a warning line when the PC cannot use the magnifier route. It is included in
@@ -115,7 +130,73 @@ Add a new backend, `CaptureMode::Magnifier`, built on the Windows Magnification 
 Arabic/RTL files are unchanged in purpose from the previous fork base; see `git diff 1fea885b..HEAD` for
 the full list.
 
-## 3. Verification
+## 3. Installer, in-app uninstall and the pre-fork baseline (v1.3.1-fork.2)
+
+### `rustyfiles-fork-Setup.exe`
+
+The fork release ships `rustyfiles-fork-Setup.exe`, a small self-extracting wrapper around Velopack's own
+`rustyfiles-win-Setup.exe` (sources: `docs/fork/setup-wrapper.rs`, `docs/fork/build-fork-setup.ps1`,
+`docs/fork/fork-setup.ps1`, `docs/fork/uninstall-fork.ps1`). A stock Velopack Setup wipes a non-empty install
+folder, which would destroy the fork's pre-fork backup and the app's data that lives in the install folder
+(`index\`, `thumbcache\`, `wallcache\`, `dialog\`, logs, `folder_history.json`, ...). The wrapper's
+`fork-setup.ps1` avoids that:
+
+1. Stops rustyfiles and **renames the existing install folder aside** (`rustyfiles.fork-old-<stamp>` on the
+   same drive).
+2. Works out the exact **pre-fork state** before Setup runs:
+   - `fork-install.json` from an earlier fork Setup: its baseline is kept (installing the fork again never
+     replaces the original pre-fork backup);
+   - a stock upstream install: `current\`, the root launcher, `Update.exe`, `packages\`, the Windows
+     *Apps & features* entry, the administrator helper and `settings.toml` **as they are now**;
+   - an old fork install without `fork-install.json` (the `install-fork.ps1` builds): the pre-fork backup is
+     migrated — the newest `current-backup-*` without `hg_capture_visible`, the newest
+     `settings.toml.bak-*` without `hg_capture_visible`, the official Velopack launcher stub of that version
+     (from the local cache, else `rustyfiles-win-Portable.zip` of the official release), the helper from that
+     backup, plus `Update.exe`, `packages\` and the uninstall registry entry from the old folder;
+   - nothing installed: no pre-fork backup (uninstalling later removes the app with Velopack's uninstaller).
+3. Copies the baseline to `%LOCALAPPDATA%\rustyfiles-fork-baseline\<stamp>-<id>\` — **outside** the
+   install folder — as `current\`, `rustyfiles.exe`, `rustyfiles-elevated.exe`, `settings.toml`,
+   `Update.exe`, `packages\` and `uninstall-key.reg` (an export of
+   `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\rustyfiles`).
+4. Runs the inner Velopack Setup silently into the now empty install folder.
+5. Moves the app's data (everything except the program files, old `current-backup-*` copies, the old
+   uninstaller and the old marker) back into the new install folder and deletes the moved-aside folder. If
+   Setup fails, the partial new folder is removed and the old folder is moved back untouched.
+6. Writes `<install folder>\fork-install.json` (schema 1: fork version, baseline paths, cleanup list),
+   writes `current\uninstall-fork.ps1`, sets the fork defaults for a fresh install (`auto_update = false`,
+   `hg_capture_visible = true`, `desktop_live_wallpaper = true`, `live_wallpaper_offered = true`) and for a
+   stock install adds only `hg_capture_visible = true` when it is missing; a migrated fork keeps its current
+   `settings.toml`. The administrator helper is updated when its bytes differ and the folder is writable.
+7. Starts the app unless `-NoStart` is passed.
+
+Options: `-NoStart`, `-NoUi`, `-NoProcessStop`, `-SkipHelper`, `-InstallRoot <dir>`, `-Version <v>`,
+`-HelperPath <exe>`, `-AppId <id>`; Velopack spellings `--silent`/`-s`, `--installto <dir>` and `--no-start`
+are translated. The wrapper unpacks to `%TEMP%\rustyfiles-fork-setup-<pid>`, runs the script hidden and
+removes the folder again. It carries an icon and a version resource and logs to
+`%TEMP%\rustyfiles-fork-setup.log`.
+
+### Uninstall the fork (Settings → About, or `uninstall-fork.ps1`)
+
+`crates/rf-app/src/fork_uninstall.rs` shows an **Uninstall the fork and restore the previous version** card
+on the About page of an installed fork (English, Turkish and Arabic strings) and starts
+`current\uninstall-fork.ps1` after a confirmation dialog; the app quits and the script waits for it.
+`docs/fork/uninstall-fork.ps1` reads `fork-install.json`:
+
+- **With a pre-fork baseline** it restores the machine to the pre-fork state: `current\` (old files removed),
+  the root launcher, `settings.toml` byte for byte, the administrator helper in Program Files (elevating
+  through UAC when needed), and — when the marker records them — `Update.exe`, `packages\` and the
+  `Uninstall\rustyfiles` registry key (deleted and re-imported from the export). It then removes the fork's
+  artifacts (`fork-install.json`, `fork-backup`, `current-backup-*`, `current-fork-removed-*`, the uninstaller
+  copies), the installer's `settings.toml.bak-*` backups and the external baseline folder; user data in the
+  install folder (`index\`, `thumbcache\`, `wallcache\`, `dialog\`, logs, ...) stays.
+- **Without a baseline** (a fresh fork Setup install) it runs `Update.exe uninstall --silent --rootDir <root>`,
+  which removes the app, the registry entry and the shortcuts, and removes a `settings.toml` the fork created.
+- **Old fork installs migrated by the Setup** use the same baseline path; if a legacy install had no usable
+  backup the script falls back to removing the app.
+- The script is ASCII-only and standalone; it copies itself to `%TEMP%` when started from inside the install
+  folder, relaunches the restored app unless `-NoRestart`, and logs to `%TEMP%\rustyfiles-uninstall-fork.log`.
+
+## 4. Verification
 
 Tested on **Windows 10 Pro 22H2 (build 19045.5968)**, single **1920×1080** monitor, NVIDIA GeForce
 GT 730, Rust `1.100.1` / cargo `1.100.1` release profile (`lto = "thin"`), using the installed release
@@ -170,6 +251,35 @@ with `warn,rf_glass=debug` in `%APPDATA%\rustyfiles\log-filter.txt` (removed aft
   (`current-backup-20261218-051845`) and settings (`settings.toml.bak-20261218-051845`), and sets the
   root settings keys. `-NoLiveWallpaper`, `-NoCaptureVisible` and `-SkipHelper` opt out of individual
   steps.
+- **v1.3.1-fork.2 build and live Setup install (2026-12-22):** the release build is `rustyfiles.exe`
+  96,165,376 bytes, SHA-256 `FE8601AEA6EE71A27A566A6C55F673AA38D0D377F26B2261B0DC59D6ED63F05F`
+  (`directlook.exe` `FF4A4869…`, `rustyfiles_dialog.dll` `9B7F008D…`). `vpk pack` produced
+  `rustyfiles-win-Setup.exe`, `rustyfiles-win-Portable.zip` (root `rustyfiles.exe` = our launcher,
+  `834DE4D2…`) and `rustyfiles-1.3.1-fork.2-full.nupkg` (launcher in place of Velopack's stub,
+  `sq.version` = `1.3.1-fork.2`); `rustyfiles-fork-Setup.exe` was wrapped around that Setup.
+- **Live install with `rustyfiles-fork-Setup.exe` (69 s, exit 0):** the old folder was moved aside, the
+  legacy baseline was migrated to
+  `%LOCALAPPDATA%\rustyfiles-fork-baseline\20261222-145112-c5847d` (official `current\` 1.3.0-beta.1, the
+  official launcher stub 695,808 bytes, helper `0232C18B…`, pre-fork `settings.toml`, old `Update.exe`,
+  `packages\`, `uninstall-key.reg`), `sq.version` is `1.3.1-fork.2`, 8 data items were moved back (`index`,
+  `thumbcache`, `wallcache`, `dialog`, `dialog.log`, `foldersizes.bin`, `folder_history.json`,
+  `gpu-device-ms`), `settings.toml` stayed byte for byte identical, the helper already matched the build,
+  and `fork-install.json` records the external baseline and the Windows uninstall entry. The old
+  `current-backup-*` folders are kept in the external baseline only.
+- **Running 1.3.1-fork.2 build (`warn,rf_glass=debug` for the check, then `--log=off`):** the engine logged
+  `glass: window 0x… attached (hidden from capture: false)`, `glass: screen capture through the
+  Magnification API; rustyfiles windows stay visible to screenshots, recordings and screen sharing` and
+  `glass: magnifier exclusion list of 3 windows sent` (then 4); no `unexpected pixel format` and no
+  fallback to Desktop Duplication — the `GUID_WICPixelFormat32bppBGR` case seen after the 2026-12-20
+  Explorer restart is accepted now. `cargo test -p rf-glass mag::tests` passes (1 test).
+- **Installer / uninstaller tests** (scratch folders, isolated `APPDATA`/`LOCALAPPDATA`/`TEMP`, test
+  package id `rustyfiles-test`, dummy inner Setup): fresh install → `Update.exe uninstall` removes the
+  root, the registry key, the shortcuts and the `settings.toml` the fork created; a failed Setup (exit 3)
+  rolls back with the old folder byte-identical and no baseline left; legacy migration + second Setup (keeps
+  the original baseline, replaces the external folder) + uninstall restores `current\`, launcher stub,
+  helper, `settings.toml`, `Update.exe`, `packages\`, uninstall entry and keeps user data; stock install
+  → uninstall restores the stock files and had added only `hg_capture_visible`. The self-extracting
+  wrapper was also run end to end with a dummy inner Setup.
 
 > The in-app visibility names/descriptions are translated into Turkish, English and Arabic in the locale
 > catalogs; the UI picks them by the `i18n_en.rs` table. The fork installer never edits `language` — choose
@@ -179,10 +289,10 @@ with `warn,rf_glass=debug` in `%APPDATA%\rustyfiles\log-filter.txt` (removed aft
 > Desktop Duplication with the exclusion flag and hides the glass windows again); the Magnification
 > path costs roughly 30–45 ms per full 1920×1080 capture (about 39 ms averaged over 20 captures on the
 > test PC) versus a few milliseconds for Desktop Duplication, which is why the switch is optional and
-> the code default is off; this fork's installer turns it on. The 1.3.0-fork.1 archive was built and
-> verified on Windows 10 22H2 only.
+> the code default is off; this fork's installers turn it on. The 1.3.0-fork.1 archive and the
+> 1.3.1-fork.2 installer were built and verified on Windows 10 22H2 only.
 
-## 4. Build
+## 5. Build
 
 Follow upstream's [CONTRIBUTING.md](CONTRIBUTING.md) for the toolchain (Rust + Visual Studio Build Tools).
 From the repository root:
@@ -200,20 +310,35 @@ Outputs in `target/release`:
 - `rustyfiles_dialog.dll` — Open/Save dialog COM server
 - `rustyfiles-launcher.exe` — small launcher placed at the install root as `rustyfiles.exe`
 
-## 5. Install
+## 6. Install
 
-### Release archive (recommended for users)
+### Installer (recommended for users)
 
-Download `rustyfiles-1.3.0-fork.1-windows-x64.zip` from the
-[fork release](https://github.com/mrsayrws/rustyfiles/releases/tag/v1.3.0-fork.1), extract it, then in
-PowerShell from the extracted folder run:
+Download **`rustyfiles-fork-Setup.exe`** from the
+[fork release](https://github.com/mrsayrws/rustyfiles/releases/tag/v1.3.1-fork.2) and run it. It installs
+rustyfiles 1.3.1-fork.2 for the current user, replaces an older fork install in place (the pre-fork baseline
+is kept outside the install folder, the app's data stays in the install folder), updates the administrator
+helper, creates the desktop and Start Menu shortcuts and starts the app. On a PC without rustyfiles it is a
+fresh install (no pre-fork baseline).
+
+- Silent: `rustyfiles-fork-Setup.exe --silent --no-start` (Velopack spellings) or `-NoUi -NoStart`.
+- The Velopack Setup alone is also in the release as `rustyfiles-win-Setup.exe`, and the portable zip as
+  `rustyfiles-win-Portable.zip`; both contain the same fork build. The fork features (HyperGlass fix, the
+  uninstaller) work there too, but only `rustyfiles-fork-Setup.exe` preserves the pre-fork baseline and the
+  install-folder data and sets `hg_capture_visible = true`.
+- **To go back to the official build:** Settings → About → *Uninstall the fork and restore the
+  previous version* (see section 3). It restores the pre-fork binaries, launcher, helper, `settings.toml`,
+  `Update.exe`, `packages\` and the Windows uninstall entry.
+
+### Script install (`install-fork.ps1`, the v1.3.0-fork.1 way)
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\install-fork.ps1
+powershell -ExecutionPolicy Bypass -File docs\fork\install-fork.ps1
 ```
 
-The archive contains `install-fork.ps1`, `payload\` with the built binaries, and this `FORK.md`. The script
-finds `payload\` automatically when `target\release` is not next to it.
+The script copies the built binaries over the existing Velopack install, writes a marker
+(`fork-install.json`) that records the pre-fork backup, and is still usable from a local build. The next run
+of `rustyfiles-fork-Setup.exe` migrates that backup into the external baseline.
 
 ### From a local build
 
@@ -247,7 +372,7 @@ table of `%APPDATA%\rustyfiles\settings.toml`. Pass `-NoLiveWallpaper`, `-NoCapt
 
 </details>
 
-## 6. Upstream report and credits
+## 7. Upstream report and credits
 
 - Report/update for the developer: posted on [issue #2124](https://github.com/gelenmedya/rustyfiles/issues/2124)
   and references the Arabic localization requests ([#2312](https://github.com/gelenmedya/rustyfiles/issues/2312),
@@ -269,7 +394,7 @@ table of `%APPDATA%\rustyfiles\settings.toml`. Pass `-NoLiveWallpaper`, `-NoCapt
 ## ملخص بالعربية
 
 هذا **فورك `mrsayrws/rustyfiles`** مبني على آخر `main` لدى المشروع الأصلي (بعد الإصدار `v1.3.0`)، ويضيف
-شيئين فوق النسخة الأصلية:
+عدة أشياء فوق النسخة الأصلية:
 
 1. **دعم اللغة العربية (`ar`) مع تخطيط من اليمين إلى اليسار (RTL)** — تظهر اللغة في قائمة اللغات باسم
    **العربية**، وتُحفظ في `settings.toml` (`language = "ar"`). تم تحديث ملفات التخطيط العربي وترجمة
@@ -294,18 +419,30 @@ table of `%APPDATA%\rustyfiles\settings.toml`. Pass `-NoLiveWallpaper`, `-NoCapt
    والبطاقات ووصف المفتاح وقيمته «تشغيل» تظهر بالعربية ومن اليمين إلى اليسار. وأُصلح أثناء الاختبار
    خطأ قراءة تتجاوز نهاية مخزن استدعاء التكبير في `mag.rs` (وتحقّق أن الوسيط `cbSize` حدّ المخزن)
    ثم أُعيد بناء الإصدار.
-3. **إصلاح Welpeper Live** الذي كان في الفورك السابق دُمج في المشروع الأصلي عبر
+3. **مثبّت حقيقي `rustyfiles-fork-Setup.exe` وزر إزالة الفورك من داخل التطبيق (الإصدار `v1.3.1-fork.2`):**
+   المثبّت الجديد يثبّت الفورك أو يحدّثه فوق النسخة الحالية دون أن يفقد النسخة الأصلية قبل الفورك: يحفظها
+   كاملة (ملفات `current`، المشغّل، المساعد الإداري، `settings.toml`، `Update.exe`، `packages`، ومدخل إزالة
+   التطبيق في إعدادات Windows) في `%LOCALAPPDATA%\rustyfiles-fork-baseline` خارج مجلد التثبيت، ويبقي
+   بيانات التطبيق (الفهرس، الكاشات، نسخة مربع الحوار، السجلات) في مكانها. للرجوع للنسخة الرسمية:
+   **الإعدادات ← حول (About) ← «إزالة الفورك واستعادة النسخة السابقة»**، فيعيد كل شيء إلى ما كان عليه
+   قبل الفورك بالضبط. وفي حالة تثبيت جديد (بدون نسخة سابقة) يزيل التطبيق بالكامل باستخدام أداة Velopack.
+4. **إصلاح اختفاء HyperGlass ونافذة إعدادات Windows أثناء مشاركة الشاشة:** بعد إعادة تشغيل Explorer صارت
+   واجهة Magnification ترسل الإطار بصيغة `GUID_WICPixelFormat32bppBGR`، فكانت النسخة السابقة ترفضها
+   وتعود إلى Desktop Duplication مع علامة الإخفاء، فتختفي نوافذ الزجاج ونافذة الإعدادات من المشاركة.
+   أصبح `mag.rs` يقبل الصيغ `32bppRGBA` و`32bppBGR` و`32bppBGRA`، وتم التحقق من عودة مسار Magnification API
+   في النسخة المثبّتة.
+5. **إصلاح Welpeper Live** الذي كان في الفورك السابق دُمج في المشروع الأصلي عبر
    [PR #3349](https://github.com/gelenmedya/rustyfiles/pull/3349) وأصبح جزءًا من الأساس الجديد.
 
 **التحميل والتثبيت:** من صفحة الإصدار
-[v1.3.0-fork.1](https://github.com/mrsayrws/rustyfiles/releases/tag/v1.3.0-fork.1) نزّل الملف المضغوط،
-فك الضغط، ثم شغّل من PowerShell:
+[v1.3.1-fork.2](https://github.com/mrsayrws/rustyfiles/releases/tag/v1.3.1-fork.2) نزّل **`rustyfiles-fork-Setup.exe`**
+وشغّله، وسيقوم بتثبيت النسخة الجديدة والاحتفاظ بالنسخة الأصلية للرجوع إليها من الإعدادات ← حول. للتثبيت الصامت:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\install-fork.ps1
+.\rustyfiles-fork-Setup.exe --silent --no-start
 ```
 
-أو من نسخة محلية بعد البناء:
+ويبقى المثبّت القديم متاحًا:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File docs\fork\install-fork.ps1

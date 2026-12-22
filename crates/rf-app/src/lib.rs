@@ -101,6 +101,7 @@ pub mod video_thumb;
 mod video_thumb_helper;
 #[cfg(windows)]
 mod installer;
+mod fork_uninstall;
 mod open_rules_page;
 mod ops;
 mod multi_rename;

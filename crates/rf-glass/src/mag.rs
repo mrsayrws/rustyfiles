@@ -56,9 +56,20 @@ const BROKEN_MAX: Duration = Duration::from_secs(1);
 /// How long the capture may stay broken (and the input desktop be the user's own) before its monitor's windows fall back.
 const BROKEN_LIMIT: Duration = Duration::from_secs(10);
 
-/// The format the scaling callback delivers: 32 bits per pixel, memory order B, G, R, A (`GUID_WICPixelFormat32bppRGBA` in the Windows
-/// Imaging Component, which is what the Magnification API passes; checked on the test machine: a red window reads 00 00 FF FF).
-const FORMAT: GUID = GUID::from_values(0xF5C7AD2D, 0x6A8D, 0x43DD, [0xA7, 0xA8, 0xA2, 0x99, 0x35, 0x26, 0x1A, 0xE9]);
+/// The pixel formats the scaling callback delivers. All are 32 bits per pixel with the bytes of a pixel in B, G, R order, which is the
+/// layout the mirror texture (BGRA8) reads; the fourth byte (alpha or padding) is not used by the glass. The API does not promise one
+/// format for ever: on the test machine it delivered `GUID_WICPixelFormat32bppRGBA` on 2026-12-18 (a red window read 00 00 FF FF) and
+/// `GUID_WICPixelFormat32bppBGR` after Explorer restarted on 2026-12-20 (the magnifier then reported
+/// 6FDDC324-4E03-4BFE-B185-3D77768DC90E and the capture fell back to Desktop Duplication with the exclusion flag, hiding the glass
+/// windows from screen sharing again). `GUID_WICPixelFormat32bppBGRA` is accepted as well: it is the same bytes with alpha.
+const FORMAT_RGBA: GUID = GUID::from_values(0xF5C7AD2D, 0x6A8D, 0x43DD, [0xA7, 0xA8, 0xA2, 0x99, 0x35, 0x26, 0x1A, 0xE9]);
+const FORMAT_BGR: GUID = GUID::from_values(0x6FDDC324, 0x4E03, 0x4BFE, [0xB1, 0x85, 0x3D, 0x77, 0x76, 0x8D, 0xC9, 0x0E]);
+const FORMAT_BGRA: GUID = GUID::from_values(0x6FDDC324, 0x4E03, 0x4BFE, [0xB1, 0x85, 0x3D, 0x77, 0x76, 0x8D, 0xC9, 0x0F]);
+
+/// Whether `format` is one of the 32 bpp B, G, R formats the callback delivers (see the FORMAT_* constants).
+fn pixel_format_ok(format: GUID) -> bool {
+    format == FORMAT_RGBA || format == FORMAT_BGR || format == FORMAT_BGRA
+}
 
 /// Whether the system has a single monitor, which the Magnification capture is limited to.
 fn single_monitor() -> bool {
@@ -114,7 +125,7 @@ impl Sink {
         if data.is_null() {
             return Err("the magnifier delivered no data".into());
         }
-        if hdr.format != FORMAT {
+        if !pixel_format_ok(hdr.format) {
             return Err(format!("the magnifier delivered an unexpected pixel format ({:?})", hdr.format));
         }
         if hdr.width != self.w || hdr.height != self.h || hdr.stride != self.w * 4 {
@@ -511,4 +522,20 @@ impl MagMonitor {
 /// `IsWindow` for a handle from the exclusion list (a dead handle is left out: there is nothing to leave out of a picture).
 unsafe fn is_window_handle(h: HWND) -> bool {
     windows::Win32::UI::WindowsAndMessaging::IsWindow(Some(h)).as_bool()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_the_32bpp_bgr_formats_the_magnifier_delivers() {
+        assert!(pixel_format_ok(FORMAT_RGBA), "GUID_WICPixelFormat32bppRGBA (seen 2026-12-18)");
+        assert!(pixel_format_ok(FORMAT_BGR), "GUID_WICPixelFormat32bppBGR (seen after an Explorer restart on 2026-12-20)");
+        assert!(pixel_format_ok(FORMAT_BGRA), "GUID_WICPixelFormat32bppBGRA");
+        // 24 bpp BGR (no fourth byte) and 32 bpp RGB (R, G, B order) are not the layout the mirror reads.
+        assert!(!pixel_format_ok(GUID::from_values(0x6FDDC324, 0x4E03, 0x4BFE, [0xB1, 0x85, 0x3D, 0x77, 0x76, 0x8D, 0xC9, 0x0C])), "GUID_WICPixelFormat24bppBGR");
+        assert!(!pixel_format_ok(GUID::from_values(0xD98C6B95, 0x3EFE, 0x47D6, [0xBB, 0x25, 0xEB, 0x17, 0x48, 0xAB, 0x0C, 0xF1])), "GUID_WICPixelFormat32bppRGB");
+        assert!(!pixel_format_ok(GUID::zeroed()), "GUID_NULL");
+    }
 }

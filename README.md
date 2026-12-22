@@ -16,9 +16,11 @@
 
 <p align="center">
   <b>rustyfiles — fork (<a href="https://github.com/mrsayrws/rustyfiles">mrsayrws</a>):</b> Arabic interface with
-  RTL layout, and a switch that keeps HyperGlass windows visible in Discord, OBS, Zoom and screenshots on
-  Windows 10 (issue <a href="https://github.com/gelenmedya/rustyfiles/issues/2124">#2124</a>).
-  Features, build steps, install script, verification and the upstream report are in
+  RTL layout, a switch that keeps HyperGlass windows visible in Discord, OBS, Zoom and screenshots on
+  Windows 10 (issue <a href="https://github.com/gelenmedya/rustyfiles/issues/2124">#2124</a>), a real
+  installer (<a href="https://github.com/mrsayrws/rustyfiles/releases/latest">rustyfiles-fork-Setup.exe</a>)
+  and an in-app uninstaller that restores the exact pre-fork install. Features, build steps, verification
+  and the upstream report are in
   <a href="https://github.com/mrsayrws/rustyfiles/blob/main/FORK.md">FORK.md</a>.
 </p>
 

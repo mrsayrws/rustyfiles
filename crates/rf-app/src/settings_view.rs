@@ -7046,7 +7046,42 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
     ];
     // (after the update card: the wordmark, the version, the update card)
     v.splice(3..3, own_updates);
+    // The fork's own way out: restores the exact pre-fork install (binaries, launcher, administrator helper, settings and the
+    // uninstall entry) from the backup the fork installer/setup took, or removes the app when there was no pre-fork copy.
+    if crate::fork_uninstall::available() {
+        v.push(section(p, "Fork"));
+        v.push(card(
+            p,
+            L::Undo2,
+            t!("Fork'u kaldır ve önceki sürüme dön"),
+            Some(t!("Bu kopyadaki fork dosyalarını kaldırır; fork kurulmadan önceki rustyfiles sürümünü, başlatıcıyı, yönetici yardımcısını ve ayarları geri yükler. Fork öncesine ait bir yedek yoksa uygulamayı tamamen kaldırır.")),
+            button("uninstall-fork", p, t!("Fork'u kaldır..."), move |window, cx| confirm_uninstall_fork(window, cx)),
+        ));
+    }
     v
+}
+
+/// Asks before uninstalling the fork, then starts `uninstall-fork.ps1` and quits: the script waits for this process to end
+/// before it restores or removes anything, and opens the restored app again when it is done.
+fn confirm_uninstall_fork(window: &mut Window, cx: &mut App) {
+    use crate::prompt::{Button, Kind};
+    crate::prompt::show(
+        t!("Fork'u kaldır"),
+        Some(t!("rustyfiles kapatılacak; fork kurulmadan önceki dosyalar, başlatıcı, yönetici yardımcısı ve ayarlar geri yüklenecek, ardından uygulama yeniden açılacak. Yönetici yardımcısı geri yüklenirken Windows izin sorabilir. Devam edilsin mi?").to_string()),
+        None,
+        vec![
+            Button::new(t!("Fork'u kaldır"), Kind::Danger, move |_, _, cx| match crate::fork_uninstall::launch() {
+                Ok(()) => {
+                    crate::quit_when_idle(cx);
+                    Ok(())
+                }
+                Err(e) => Err(format!("{}: {e}", t!("Kaldırma başlatılamadı"))),
+            }),
+            Button::cancel(),
+        ],
+        window,
+        cx,
+    );
 }
 
 /// Shows or hides a section of the Home page (`Settings::home_hidden`).
